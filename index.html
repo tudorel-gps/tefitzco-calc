@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Tefitzco Calc: a free, open-source engineering calculation notebook with units." />
+    <title>Tefitzco Calc</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23234'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3Ef(x)%3C/text%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1>Tefitzco Calc</h1>
+      <div class="settings">
+        <label>Significant figures
+          <select id="sigfigs">
+            <option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option><option>10</option>
+          </select>
+        </label>
+        <label>Notation
+          <select id="notation">
+            <option value="auto" selected>Auto (SI prefixes)</option>
+            <option value="engineering">Engineering (×10³ⁿ)</option>
+            <option value="scientific">Scientific</option>
+          </select>
+        </label>
+        <button id="reset" type="button" title="Replace the notebook with the example">Load example</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="notebook" class="notebook" aria-label="Calculation notebook"></div>
+
+      <details class="help">
+        <summary>How to write lines</summary>
+        <ul>
+          <li><code>R1 = 4.7 kΩ</code> defines a variable. Lines below can use it.</li>
+          <li><code>V / R1</code> calculates an expression.</li>
+          <li><code># text</code> is a note. Text after <code>#</code> on a calculation line is a comment.</li>
+          <li>A unit goes straight after a number: <code>10 mA</code>, <code>9.81 m/s^2</code>, <code>30°</code>, <code>20 °C</code>.
+            Anywhere else a name is a variable, so <code>V</code>, <code>m</code> or <code>h</code> are fine as variable names.</li>
+          <li>Inside a unit, no spaces around <code>*</code> and <code>/</code>: <code>5 km/h</code> is one speed; <code>5 km / h</code> divides by the variable <code>h</code>.</li>
+          <li>Convert with <code>to</code>: <code>5 km/h to m/s</code>.</li>
+          <li>Type <code>u</code> for µ and <code>ohm</code> for Ω if your keyboard lacks them: <code>10 uF</code>, <code>2 kohm</code>.</li>
+          <li>Functions: sqrt, abs, sin, cos, tan, asin, acos, atan, atan2, exp, ln, log (base 10), log2, min, max, round, floor, ceil. Constants: pi, e.</li>
+          <li>Enter adds a line, Backspace on an empty line removes it, ↑/↓ move between lines.</li>
+        </ul>
+      </details>
+    </main>
+
+    <footer class="foot">
+      Free and open source (MIT). Runs entirely in your browser: nothing you type leaves this page.
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
