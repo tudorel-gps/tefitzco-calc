@@ -383,7 +383,7 @@ function show(row: Row, res: LineResult, steps: boolean, csv: string): void {
 
 let lastAnnounced = '';
 function recalc(): void {
-  lastResults = evaluateNotebook(doc.lines, doc.settings, doc.data);
+  lastResults = evaluateNotebook(doc.lines, doc.settings, doc.data, prefs.lang);
   lastResults.forEach((res, i) => show(rows[i], res, doc.steps[i], doc.data[i] ?? ''));
   // Tell screen readers about an error on the line being edited, once.
   const focused = rows.findIndex((r) => r.input === document.activeElement);
@@ -519,7 +519,7 @@ function importCsv(): void {
     const focused = rows.findIndex((r) => r.el.contains(document.activeElement));
     const at = focused >= 0 ? focused + 1 : doc.lines.length;
     const lines = [`${name} = csv`];
-    const result = evaluateNotebook([lines[0]], doc.settings, [text])[0];
+    const result = evaluateNotebook([lines[0]], doc.settings, [text], prefs.lang)[0];
     const cols = result.display?.match(/columns (.*)$/)?.[1].split(', ') ?? [];
     if (!result.error && cols.length >= 2) lines.push(`plot ${cols[1]} vs ${cols[0]}`);
     insertLines(at, lines, [text]);

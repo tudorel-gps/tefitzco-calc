@@ -1,5 +1,5 @@
 // Words of the interface in English and Romanian. Messages from the
-// calculation engine (errors on a line) are in English only for now.
+// calculation engine (errors on a line) are in src/engine/messages.ts.
 
 import type { DocErrorCode } from './doc';
 import type { Lang } from './examples';
@@ -114,7 +114,6 @@ const en = {
     'Built-in functions: sqrt, abs, sin, cos, tan, asin, acos, atan, atan2, exp, ln, log (base 10), log2, min, max, sum, mean, length, dot, cross, norm, round, floor, ceil, slope, intercept.',
     'Constants: <code>pi</code>, <code>e</code>, <code>g</code> (9.80665 m/s²), <code>c</code>, <code>eps0</code> or <code>ε0</code>, <code>mu0</code> or <code>µ0</code>, <code>kB</code>, <code>q</code>. A variable with the same name replaces the constant.',
     'Type <code>u</code> for µ and <code>ohm</code> for Ω if your keyboard lacks them: <code>10 uF</code>, <code>2 kohm</code>.',
-    'Messages about calculations are in English for now.',
   ],
 };
 
@@ -230,7 +229,7 @@ const ro: Words = {
     'Funcții predefinite: sqrt, abs, sin, cos, tan, asin, acos, atan, atan2, exp, ln, log (baza 10), log2, min, max, sum, mean, length, dot, cross, norm, round, floor, ceil, slope, intercept.',
     'Constante: <code>pi</code>, <code>e</code>, <code>g</code> (9,80665 m/s²), <code>c</code>, <code>eps0</code> sau <code>ε0</code>, <code>mu0</code> sau <code>µ0</code>, <code>kB</code>, <code>q</code>. O variabilă cu același nume înlocuiește constanta.',
     'Scrieți <code>u</code> pentru µ și <code>ohm</code> pentru Ω dacă tastatura nu le are: <code>10 uF</code>, <code>2 kohm</code>.',
-    'Cuvintele cheie (<code>to</code>, <code>solve</code>, <code>for</code>, <code>plot</code>, <code>vs</code>, <code>with fit</code>, <code>csv</code>) rămân în engleză. Mesajele despre calcule sunt deocamdată în engleză.',
+    'Cuvintele cheie (<code>to</code>, <code>solve</code>, <code>for</code>, <code>plot</code>, <code>vs</code>, <code>with fit</code>, <code>csv</code>) rămân în engleză.',
   ],
 };
 
