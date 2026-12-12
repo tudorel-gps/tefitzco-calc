@@ -61,28 +61,46 @@ with `;` separators may use decimal commas.
   numerical and finds one root; there is no symbolic simplification.
 - No matrices or complex numbers yet (so no AC phasors), linear plot axes
   only (no Bode plots), straight-line fits only.
-- Messages about calculations are in English, also in the Romanian UI.
-- Keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) are English.
+- Keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) are
+  English in both languages. Error messages follow the interface language;
+  plot axis labels and short result summaries are still English.
 - Results are shown to a set number of significant figures (4 by default);
   check them before relying on them for anything that matters.
 - Notebooks autosaved in the browser can be lost if browser data is cleared;
   save a file for anything you want to keep.
 
+Not tested yet:
+
+- printing and "Save as PDF" in **Firefox and Safari** (checked in
+  Chromium-based browsers only);
+- the keyboard shortcuts on a **Mac** (they use ⌘ there);
+- **phones and tablets** (touch editing, the plot cursor);
+- the Content Security Policy in `public/_headers` **on Cloudflare** itself
+  (it was tested locally with the same header).
+
 The full list is in [NOTES.md](NOTES.md) (Known issues).
 
-## Developing
+## Running it locally
 
 Needs Node.js 20 or newer.
 
 ```
 git clone https://github.com/tudorel-gps/tefitzco-calc.git
 cd tefitzco-calc
-npm install
+npm install        # install the dependencies (once)
 npm run dev        # dev server with live reload, http://localhost:5173
-npm test           # unit tests
 npm run build      # license files, type check, static site into dist/
-npm run preview    # serve dist/ locally, http://localhost:4173
+npm run preview    # serve the built dist/ locally, http://localhost:4173
+npm test           # unit tests
 ```
+
+### The GitHub link
+
+The footer's "Source code on GitHub" link comes from one constant,
+`REPO_URL` in `src/site.ts`. **It must match the real repository name**:
+if the repository is renamed, moved to another account, or you deploy a
+fork, change it there (and the copy in `index.html`, used before the script
+runs; a test checks that the two and this README agree).
 
 The calculation engine (`src/engine/`) is plain TypeScript with no DOM code
 and is covered by the tests in `tests/`. [NOTES.md](NOTES.md) explains how it
@@ -92,11 +110,11 @@ works and why.
 
 It is a static site, so any static host works. On Cloudflare Pages:
 
-1. Fork or clone https://github.com/tudorel-gps/tefitzco-calc (or use your
-   own copy on GitHub or GitLab).
+1. Have the repository on GitHub (or GitLab):
+   https://github.com/tudorel-gps/tefitzco-calc or your own copy.
 2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages →
    Connect to Git**, and pick the repository. If you deploy a fork, change
-   `REPO_URL` in `src/site.ts` so the footer links to your copy.
+   `REPO_URL` (see above) so the footer links to your copy.
 3. Build settings:
    - Framework preset: **None** (or Vite)
    - Build command: `npm run build`
@@ -104,9 +122,12 @@ It is a static site, so any static host works. On Cloudflare Pages:
    - Environment variable: `NODE_VERSION` = `22` (any version from 20 up)
 4. Save and deploy. Every push to the main branch deploys again; other
    branches get preview URLs.
-5. For a custom domain (for example `calc.tefitzco.com`): the project's
-   **Custom domains** tab → **Set up a custom domain**, and follow the DNS
-   steps.
+5. Custom domain **calc.tefitzco.com**: in the Pages project, open
+   **Custom domains → Set up a custom domain**, enter `calc.tefitzco.com`,
+   and confirm. If `tefitzco.com` is managed by Cloudflare DNS the record
+   is added for you; otherwise add a `CNAME` record `calc` →
+   `<project>.pages.dev` at your DNS provider. HTTPS is set up
+   automatically once the record is active.
 
 To deploy from your computer instead: `npm run build`, then
 `npx wrangler pages deploy dist` (it asks you to log in to Cloudflare).
