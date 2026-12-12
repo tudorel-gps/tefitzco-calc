@@ -8,6 +8,7 @@
 // Separators: comma, semicolon or tab, whichever the first line uses most.
 // With semicolons or tabs, a decimal comma is accepted ("1,5" = 1.5).
 
+import { M } from './messages';
 import { math, type Scalar, normalizeUnitText, dimsOf, sameDims, describeKind } from './units';
 
 export interface DataColumn {
@@ -111,18 +112,18 @@ function columnName(label: string, index: number): string {
 /** Parse CSV text into columns. Throws CsvError with a plain-language message. */
 export function parseCsv(text: string): DataTable {
   const lines = text.replace(/^﻿/, '').split(/\r\n|\n|\r/).filter((l) => l.trim() !== '');
-  if (!lines.length) throw new CsvError('There is no data yet. Paste CSV text or open a .csv file.');
+  if (!lines.length) throw new CsvError(M().csvNoData);
   const sep = detectSeparator(lines[0]);
   const decimalComma = sep !== ',';
   const table = lines.map((l) => splitRow(l, sep));
   const width = table[0].length;
-  if (width > MAX_COLUMNS) throw new CsvError(`The data has ${width} columns; the limit is ${MAX_COLUMNS}.`);
+  if (width > MAX_COLUMNS) throw new CsvError(M().csvTooManyColumns(width, MAX_COLUMNS));
 
   const hasHeader = table[0].some((c) => c !== '' && parseCell(c, decimalComma) === undefined);
   const headers = hasHeader ? table[0] : table[0].map((_, i) => `col${i + 1}`);
   const body = hasHeader ? table.slice(1) : table;
-  if (!body.length) throw new CsvError('There is a header row but no data rows under it.');
-  if (body.length > MAX_ROWS) throw new CsvError(`The data has ${body.length} rows; the limit is ${MAX_ROWS}.`);
+  if (!body.length) throw new CsvError(M().csvHeaderOnly);
+  if (body.length > MAX_ROWS) throw new CsvError(M().csvTooManyRows(body.length, MAX_ROWS));
   const firstRow = hasHeader ? 2 : 1;
 
   const used = new Set<string>();
@@ -131,7 +132,7 @@ export function parseCsv(text: string): DataTable {
     let unit = '';
     if (unitText !== undefined) {
       const parsed = parseUnit(unitText);
-      if (parsed === undefined) throw new CsvError(`The unit "${unitText}" in the header of column ${k + 1} is not a unit I know.`);
+      if (parsed === undefined) throw new CsvError(M().csvHeaderUnit(unitText, k + 1));
       unit = parsed;
     }
     let name = columnName(label, k);
@@ -142,23 +143,23 @@ export function parseCsv(text: string): DataTable {
 
   body.forEach((row, r) => {
     if (row.length !== width) {
-      throw new CsvError(`Row ${r + firstRow} has ${row.length} values but the first row has ${width}.`);
+      throw new CsvError(M().csvRowWidth(r + firstRow, row.length, width));
     }
     row.forEach((cell, k) => {
       const col = columns[k];
-      const where = `row ${r + firstRow}, column ${col.name}`;
-      if (cell === '') throw new CsvError(`The cell in ${where} is empty.`);
+      const where = M().csvWhere(r + firstRow, col.name);
+      if (cell === '') throw new CsvError(M().csvEmptyCell(where));
       const v = parseCell(cell, decimalComma);
-      if (v === undefined) throw new CsvError(`"${cell}" in ${where} is not a number.`);
+      if (v === undefined) throw new CsvError(M().csvNotNumber(cell, where));
       if (typeof v === 'number') col.values.push(col.unit ? math.unit(v, col.unit) : v);
-      else if (col.unit) throw new CsvError(`The cell in ${where} has its own unit, but the header already gives one.`);
+      else if (col.unit) throw new CsvError(M().csvDoubleUnit(where));
       else col.values.push(v);
     });
   });
   for (const col of columns) {
     const odd = col.values.find((v) => !sameDims(dimsOf(v), dimsOf(col.values[0])));
     if (odd !== undefined) {
-      throw new CsvError(`Column ${col.name} mixes ${describeKind(col.values[0])} and ${describeKind(odd)}.`);
+      throw new CsvError(M().csvColumnMix(col.name, describeKind(col.values[0]), describeKind(odd)));
     }
   }
   return { columns, rows: body.length };

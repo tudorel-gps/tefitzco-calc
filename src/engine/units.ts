@@ -2,6 +2,7 @@
 // math.js gives us unit definitions, SI prefixes, conversion and dimension
 // vectors. Everything about how units are *written* and *shown* lives here.
 
+import { M } from './messages';
 import { create, all, type Unit } from 'mathjs';
 
 export const math = create(all, { predictable: true });
@@ -164,9 +165,9 @@ export function siUnitText(dims: Dims): string {
 
 /** Plain-language description of what kind of quantity this is. */
 export function describeKind(v: Value): string {
-  if (isVector(v)) return `a vector of ${v.length} value${v.length === 1 ? '' : 's'}`;
-  if (!isUnit(v) || isDimensionless(v)) return 'a plain number';
+  if (isVector(v)) return M().vectorOf(v.length);
+  if (!isUnit(v) || isDimensionless(v)) return M().plainNumber;
   const nd = findDimension(dimsOf(v));
-  if (nd) return `${/^[aeiou]/.test(nd.name) ? 'an' : 'a'} ${nd.name}`;
-  return `a quantity in ${siUnitText(dimsOf(v))}`;
+  if (nd) return M().kind(nd.name);
+  return M().quantityIn(siUnitText(dimsOf(v)));
 }

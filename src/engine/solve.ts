@@ -14,6 +14,7 @@
 // number and then each named quantity (length, voltage, ...) and keep the
 // first one that makes both sides the same kind of quantity.
 
+import { M } from './messages';
 import type { Unit } from 'mathjs';
 import { math, type Scalar, type Value, isUnit, isVector, isDimensionless, dimsOf, sameDims, findDimension, DIMENSIONS } from './units';
 import { CalcError, type EvalContext, type Parsed, evaluateParsed, evaluateExpression, parseExpression, toSINumber, namesUsed, described } from './evaluate';
@@ -34,7 +35,7 @@ export function splitEquation(text: string): [string, string] {
     if (next === '=' || prev === '=' || prev === '<' || prev === '>' || prev === '!') continue;
     positions.push(i);
   }
-  if (positions.length !== 1) throw new CalcError('Write one equation with a single "=", like: solve x^2 = 2 for x');
+  if (positions.length !== 1) throw new CalcError(M().oneEquation);
   const [i] = positions;
   return [text.slice(0, i).trim(), text.slice(i + 1).trim()];
 }
@@ -47,7 +48,7 @@ interface Residual {
 const TOL = 1e-9;
 
 function asScalar(v: Value): Scalar {
-  if (isVector(v)) throw new CalcError('solve works with single values, not vectors.');
+  if (isVector(v)) throw new CalcError(M().solveVector);
   return v;
 }
 
@@ -131,11 +132,11 @@ function findRoot(g: (s: number) => Residual | null, s0: number, hasGuess: boole
 /** Solve `equation` for `unknown`. */
 export function solveEquation(equation: string, unknown: string, guessText: string | undefined, ctx: EvalContext): Solution {
   const [lt, rt] = splitEquation(equation);
-  if (!lt || !rt) throw new CalcError('Both sides of the equation need something, like: solve x^2 = 2 for x');
+  if (!lt || !rt) throw new CalcError(M().bothSides);
   const lhs = parseExpression(lt, false);
   const rhs = parseExpression(rt, false);
   const used = new Set([...namesUsed(lhs.tree).symbols, ...namesUsed(rhs.tree).symbols]);
-  if (!used.has(unknown)) throw new CalcError(`${unknown} does not appear in the equation.`);
+  if (!used.has(unknown)) throw new CalcError(M().notInEquation(unknown));
 
   const residual = (x: Scalar): Residual | null => {
     const scope = new Map(ctx.scope);
@@ -167,7 +168,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
     else if (g !== 0) base = math.divide(guess.toSI(), g) as Unit;
     else {
       const dim = findDimension(dimsOf(guess));
-      if (!dim) throw new CalcError('Use a starting guess that is not zero.');
+      if (!dim) throw new CalcError(M().nonzeroGuess);
       base = math.unit(1, dim.unit);
     }
     s0 = g;
@@ -176,9 +177,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
     const fits = (b: Scalar) => [1.37, 0.73, 2.9, 1e-3, 1e3].some((s) => residual(scale(b, s)) !== null);
     const found = candidates.find(fits);
     if (found === undefined) {
-      throw new CalcError(
-        `I couldn't work out the unit of ${unknown}. Add a starting guess with a unit, like: solve ${equation} for ${unknown} near 1 V`,
-      );
+      throw new CalcError(M().solveUnit(unknown, equation));
     }
     base = found;
   }
@@ -191,7 +190,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
       scope.set(unknown, scale(base, s0 || 1));
       const a = evaluateParsed(lhs, { ...ctx, scope }).value;
       const b = evaluateParsed(rhs, { ...ctx, scope }).value;
-      throw new CalcError(`With ${unknown} like the guess, the two sides are ${described(a)} and ${described(b)}. Check the unit of the guess.`);
+      throw new CalcError(M().guessSides(unknown, described(a), described(b)));
     } catch (e) {
       if (e instanceof CalcError) throw e;
     }
@@ -199,9 +198,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
   const root = findRoot(g, s0, hasGuess);
   if (root === undefined) {
     throw new CalcError(
-      hasGuess
-        ? `No solution found for ${unknown} near that guess. Try a different starting guess.`
-        : `No solution found for ${unknown}. Try giving a starting guess: solve ${equation} for ${unknown} near ...`,
+      hasGuess ? M().noSolutionNear(unknown) : M().noSolution(unknown, equation),
     );
   }
   const value = scale(base, root);

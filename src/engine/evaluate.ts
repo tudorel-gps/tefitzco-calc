@@ -7,6 +7,7 @@
 //   - our own function list and argument checks,
 //   - element-wise vectors, and user-defined functions.
 
+import { M } from './messages';
 import type { MathNode, Unit } from 'mathjs';
 import {
   math,
@@ -74,7 +75,7 @@ function show(v: Value): string {
 
 export function described(v: Value): string {
   if (isVector(v)) return describeKind(v);
-  return isUnit(v) && !isDimensionless(v) ? `${describeKind(v)} (${show(v)})` : `a plain number (${show(v)})`;
+  return `${isUnit(v) && !isDimensionless(v) ? describeKind(v) : M().plainNumber} (${show(v)})`;
 }
 
 function mapValue(v: Value, f: (s: Scalar) => Scalar): Value {
@@ -89,34 +90,34 @@ function normalize(v: Value): Value {
 function checkFinite(v: Value, what: string): Value {
   for (const s of isVector(v) ? v : [v]) {
     const n = isUnit(s) ? s.toSI().toNumber() : s;
-    if (Number.isNaN(n)) throw new CalcError(`${what} has no real-number result.`);
-    if (!Number.isFinite(n)) throw new CalcError(`${what} gives an infinite result.`);
+    if (Number.isNaN(n)) throw new CalcError(M().noRealResult(what));
+    if (!Number.isFinite(n)) throw new CalcError(M().infinite(what));
   }
   return v;
 }
 
 function scalarOnly(v: Value, fn: string): Scalar {
-  if (isVector(v)) throw new CalcError(`${fn}() needs a single value here, not ${describeKind(v)}.`);
+  if (isVector(v)) throw new CalcError(M().needsSingle(fn, describeKind(v)));
   return v;
 }
 
 function plainNumber(v: Scalar, fn: string): number {
   if (!isUnit(v)) return v;
   if (isDimensionless(v)) return v.toSI().toNumber();
-  throw new CalcError(`${fn}() needs a plain number, but got ${described(v)}.`);
+  throw new CalcError(M().needsPlain(fn, described(v)));
 }
 
 function angleOrNumber(v: Scalar, fn: string): Scalar {
   if (!isUnit(v)) return v;
   if (isDimensionless(v)) return v.toSI().toNumber();
   if (findDimension(dimsOf(v))?.name === 'angle') return v;
-  throw new CalcError(`${fn}() needs an angle (like 30°) or a plain number, but got ${described(v)}.`);
+  throw new CalcError(M().needsAngle(fn, described(v)));
 }
 
 function sameKind(args: Scalar[], fn: string): void {
   for (const a of args.slice(1)) {
     if (!sameDims(dimsOf(args[0]), dimsOf(a))) {
-      throw new CalcError(`${fn}() needs values of the same kind, but got ${described(args[0])} and ${described(a)}.`);
+      throw new CalcError(M().needsSameKind(fn, described(args[0]), described(a)));
     }
   }
 }
@@ -131,31 +132,24 @@ function rad(x: number): Unit {
 
 function arity(fn: string, args: Value[], n: number): void {
   if (args.length !== n) {
-    throw new CalcError(`${fn}() takes ${n} value${n === 1 ? '' : 's'}, but got ${args.length}.`);
+    throw new CalcError(M().arity(fn, n, args.length));
   }
 }
 
 /** All arguments as one flat list: sum(1, 2, 3) and sum([1, 2, 3]) are the same. */
 function flatten(args: Value[], fn: string): Scalar[] {
   const out = args.flatMap((a) => (isVector(a) ? a : [a]));
-  if (!out.length) throw new CalcError(`${fn}() needs at least one value.`);
+  if (!out.length) throw new CalcError(M().atLeastOne(fn));
   return out;
 }
 
 // ---- arithmetic on scalars and vectors ---------------------------------------
 
-const OPERATOR_WORDS: Record<string, [string, string]> = {
-  add: ['add', 'and'],
-  subtract: ['subtract', 'from'],
-};
-
 function addOrSubtract(op: 'add' | 'subtract', a: Scalar, b: Scalar): Scalar {
   if (!sameDims(dimsOf(a), dimsOf(b))) {
-    const [verb, joiner] = OPERATOR_WORDS[op];
-    const [first, second] = op === 'subtract' ? [b, a] : [a, b];
-    let msg = `Can't ${verb} ${described(first)} ${joiner} ${described(second)}: they are different kinds of quantity.`;
+    let msg = op === 'subtract' ? M().cantSubtract(described(b), described(a)) : M().cantAdd(described(a), described(b));
     const bare = !isUnit(a) ? a : !isUnit(b) ? b : undefined;
-    if (bare !== undefined) msg += ` Did you forget a unit on ${show(bare)}?`;
+    if (bare !== undefined) msg += M().forgotUnit(show(bare));
     throw new CalcError(msg);
   }
   if (!isUnit(a) && !isUnit(b)) return op === 'add' ? a + b : a - b;
@@ -170,15 +164,15 @@ function scalarOp(fn: string, op: string, a: Scalar, b: Scalar): Scalar {
     case 'multiply':
       return math.multiply(a as Unit, b as Unit) as Scalar;
     case 'divide':
-      if (toSINumber(b) === 0) throw new CalcError('Division by zero.');
+      if (toSINumber(b) === 0) throw new CalcError(M().divisionByZero);
       return math.divide(a as Unit, b as Unit) as Scalar;
     case 'pow':
       if (isUnit(b) && !isDimensionless(b)) {
-        throw new CalcError(`The power in x^y must be a plain number, but got ${described(b)}.`);
+        throw new CalcError(M().powerPlain(described(b)));
       }
       return math.pow(a as Unit, toSINumber(b)) as Scalar;
     default:
-      throw new CalcError(`The operator "${op}" isn't supported yet.`);
+      throw new CalcError(M().operatorUnsupported(op));
   }
 }
 
@@ -186,7 +180,7 @@ function scalarOp(fn: string, op: string, a: Scalar, b: Scalar): Scalar {
 function broadcast(a: Value, b: Value, f: (x: Scalar, y: Scalar) => Scalar): Value {
   if (isVector(a) && isVector(b)) {
     if (a.length !== b.length) {
-      throw new CalcError(`Can't combine vectors of different lengths (${a.length} and ${b.length}).`);
+      throw new CalcError(M().vectorLengths(a.length, b.length));
     }
     return a.map((x, i) => f(x, b[i]));
   }
@@ -233,7 +227,7 @@ function sum(args: Value[], name: string): Scalar {
 }
 
 function vectorArg(v: Value, fn: string): Scalar[] {
-  if (!isVector(v)) throw new CalcError(`${fn}() needs a vector, like [1, 2, 3], but got ${described(v)}.`);
+  if (!isVector(v)) throw new CalcError(M().needsVector(fn, described(v)));
   return v;
 }
 
@@ -274,13 +268,13 @@ export const FUNCTIONS: Record<string, Fn> = {
   dot: (args, name) => {
     arity(name, args, 2);
     const [a, b] = args.map((v) => vectorArg(v, name));
-    if (a.length !== b.length) throw new CalcError(`dot() needs two vectors of the same length (got ${a.length} and ${b.length}).`);
+    if (a.length !== b.length) throw new CalcError(M().dotLengths(a.length, b.length));
     return sum(a.map((x, i) => scalarOp('multiply', '*', x, b[i])), name);
   },
   cross: (args, name) => {
     arity(name, args, 2);
     const [a, b] = args.map((v) => vectorArg(v, name));
-    if (a.length !== 3 || b.length !== 3) throw new CalcError('cross() needs two vectors with 3 values each.');
+    if (a.length !== 3 || b.length !== 3) throw new CalcError(M().cross3);
     const m = (x: Scalar, y: Scalar) => scalarOp('multiply', '*', x, y);
     const s = (x: Scalar, y: Scalar) => addOrSubtract('subtract', x, y);
     return [s(m(a[1], b[2]), m(a[2], b[1])), s(m(a[2], b[0]), m(a[0], b[2])), s(m(a[0], b[1]), m(a[1], b[0]))];
@@ -314,21 +308,21 @@ function symbol(name: string, w: Walk): Value {
   if (v !== undefined) return v;
   const table = w.ctx.tables?.get(name);
   if (table) {
-    throw new CalcError(`${name} is a table of data. Use one column, like ${name}.${table.columns[0].name} (columns: ${table.columns.map((c) => c.name).join(', ')}).`);
+    throw new CalcError(M().isTable(name, table.columns[0].name, table.columns.map((c) => c.name).join(', ')));
   }
   if (name in CONSTANTS) return CONSTANTS[name].value;
 
   const failedAt = w.ctx.failed?.get(name);
-  if (failedAt !== undefined) throw new CalcError(`${name} has no value because line ${failedAt} has an error.`);
+  if (failedAt !== undefined) throw new CalcError(M().failedAbove(name, failedAt));
   const below = w.ctx.definedBelow?.get(name);
   if (below !== undefined) {
-    throw new CalcError(`${name} is defined further down (line ${below}). Move that line above this one.`);
+    throw new CalcError(M().definedBelow(name, below));
   }
-  if (name in FUNCTIONS || w.ctx.functions?.has(name)) throw new CalcError(`${name} is a function; use it like ${name}(x).`);
+  if (name in FUNCTIONS || w.ctx.functions?.has(name)) throw new CalcError(M().isFunction(name));
   if (isUnitName(normalizeUnitText(name))) {
-    throw new CalcError(`${name} is not defined. To mean the unit ${prettyUnitText(name)}, put a number before it, like 1 ${prettyUnitText(name)}.`);
+    throw new CalcError(M().undefinedUnit(name, prettyUnitText(name)));
   }
-  throw new CalcError(`${name} is not defined. Define it on a line above, like ${name} = 10.`);
+  throw new CalcError(M().undefinedName(name));
 }
 
 function callUser(f: UserFunction, args: Value[]): Value {
@@ -338,7 +332,7 @@ function callUser(f: UserFunction, args: Value[]): Value {
   try {
     return walk(f.parsed.tree, { ctx: { scope, functions: f.functions, tables: f.tables }, literals: f.parsed.literals });
   } catch (e) {
-    if (e instanceof CalcError) throw new CalcError(`In ${f.name}(${f.params.join(', ')}): ${e.message}`);
+    if (e instanceof CalcError) throw new CalcError(M().inFunction(`${f.name}(${f.params.join(', ')})`, e.message));
     throw e;
   }
 }
@@ -351,10 +345,10 @@ function range(start: Value, end: Value, step: Value | undefined): Value {
   else s = 1;
   sameKind([a, b, s], 'A range start:step:end');
   const [na, nb, ns] = [a, b, s].map(toSINumber);
-  if (ns === 0) throw new CalcError('The step of a range cannot be zero.');
+  if (ns === 0) throw new CalcError(M().rangeStepZero);
   const count = Math.floor((nb - na) / ns + 1e-9) + 1;
-  if (count < 1) throw new CalcError('This range is empty: check the start, step and end.');
-  if (count > MAX_VECTOR) throw new CalcError(`This range has ${count} values; the limit is ${MAX_VECTOR}.`);
+  if (count < 1) throw new CalcError(M().rangeEmpty);
+  if (count > MAX_VECTOR) throw new CalcError(M().rangeTooBig(count, MAX_VECTOR));
   return Array.from({ length: count }, (_, i) => normalize(scalarOp('add', '+', a, scalarOp('multiply', '*', s, i))) as Scalar);
 }
 
@@ -364,10 +358,10 @@ function column(objNode: MathNode, col: string, w: Walk): Value {
   const table = name && !w.ctx.scope.has(name) ? w.ctx.tables?.get(name) : undefined;
   if (!table) {
     if (name && !w.ctx.scope.has(name) && !(name in CONSTANTS)) symbol(name, w); // throws the usual "not defined" help
-    throw new CalcError(`Only a data table has columns (name.column), and ${name || 'this'} is not one.`);
+    throw new CalcError(M().notATable(name));
   }
   const c = table.columns.find((k) => k.name === col);
-  if (!c) throw new CalcError(`${name} has no column ${col}. Its columns are: ${table.columns.map((k) => k.name).join(', ')}.`);
+  if (!c) throw new CalcError(M().noColumn(name, col, table.columns.map((k) => k.name).join(', ')));
   return c.values;
 }
 
@@ -375,7 +369,7 @@ function walk(node: MathNode, w: Walk): Value {
   const n = node as unknown as Record<string, unknown>;
   switch (node.type) {
     case 'ConstantNode': {
-      if (typeof n.value !== 'number') throw new CalcError('Only numbers can be used here.');
+      if (typeof n.value !== 'number') throw new CalcError(M().onlyNumbers);
       return n.value;
     }
     case 'SymbolNode':
@@ -385,10 +379,10 @@ function walk(node: MathNode, w: Walk): Value {
     case 'OperatorNode': {
       const args = (n.args as MathNode[]).map((a) => walk(a, w));
       try {
-        return checkFinite(normalize(operate(n.fn as string, n.op as string, args)), 'This calculation');
+        return checkFinite(normalize(operate(n.fn as string, n.op as string, args)), M().thisCalculation);
       } catch (e) {
         if (e instanceof CalcError) throw e;
-        throw new CalcError(`Can't use "${n.op}" with ${args.map(described).join(' and ')}.`);
+        throw new CalcError(M().cantUseOperator(String(n.op), args.map(described)));
       }
     }
     case 'FunctionNode': {
@@ -399,16 +393,16 @@ function walk(node: MathNode, w: Walk): Value {
         const unit = w.literals.get(name)!.value;
         return normalize(mapValue(args[0], (s) => scalarOp('multiply', '*', s, unit)));
       }
-      if (name === 'table') throw new CalcError('table() must be the whole line, like table(R, I).');
+      if (name === 'table') throw new CalcError(M().tableWholeLine);
       const builtin = FUNCTIONS[name];
       const user = w.ctx.functions?.get(name);
       if (!builtin && !user) {
-        if (w.ctx.scope.has(name)) throw new CalcError(`${name} is a variable, not a function. Use * to multiply: ${name} * (...)`);
+        if (w.ctx.scope.has(name)) throw new CalcError(M().varNotFunction(name));
         const failedAt = w.ctx.failed?.get(name);
-        if (failedAt !== undefined) throw new CalcError(`${name}() can't be used because line ${failedAt} has an error.`);
+        if (failedAt !== undefined) throw new CalcError(M().fnFailedAbove(name, failedAt));
         const below = w.ctx.definedBelow?.get(name);
-        if (below !== undefined) throw new CalcError(`${name}() is defined further down (line ${below}). Move that line above this one.`);
-        throw new CalcError(`There is no function called ${name}().`);
+        if (below !== undefined) throw new CalcError(M().fnDefinedBelow(name, below));
+        throw new CalcError(M().noFunction(name));
       }
       if (user) return checkFinite(normalize(callUser(user, args)), `${name}(${args.map(show).join(', ')})`);
       let r: Value;
@@ -416,14 +410,14 @@ function walk(node: MathNode, w: Walk): Value {
         r = builtin(args, name);
       } catch (e) {
         if (e instanceof CalcError) throw e;
-        throw new CalcError(`${name}() can't use ${args.map(described).join(', ')}.`);
+        throw new CalcError(M().fnCantUse(name, args.map(described)));
       }
       return checkFinite(normalize(r), `${name}(${args.map(show).join(', ')})`);
     }
     case 'ArrayNode': {
       const items = (n.items as MathNode[]).map((a) => walk(a, w));
-      if (items.some(isVector)) throw new CalcError("Vectors inside vectors (matrices) aren't supported yet.");
-      if (!items.length) throw new CalcError('A vector needs at least one value.');
+      if (items.some(isVector)) throw new CalcError(M().nestedVectors);
+      if (!items.length) throw new CalcError(M().emptyVector);
       return items as Scalar[];
     }
     case 'RangeNode':
@@ -433,32 +427,32 @@ function walk(node: MathNode, w: Walk): Value {
       if (index.dotNotation) return column(n.object as MathNode, String((index.dimensions[0] as unknown as { value: unknown }).value), w);
       const obj = walk(n.object as MathNode, w);
       const dims = index.dimensions;
-      if (!isVector(obj)) throw new CalcError(`Only vectors can be indexed with [ ], but this is ${described(obj)}.`);
-      if (dims.length !== 1) throw new CalcError('Use one index, like v[2].');
+      if (!isVector(obj)) throw new CalcError(M().indexNotVector(described(obj)));
+      if (dims.length !== 1) throw new CalcError(M().oneIndex);
       const i = walk(dims[0], w);
-      if (typeof i !== 'number' || !Number.isInteger(i)) throw new CalcError('An index must be a whole number, like v[2].');
-      if (i < 1 || i > obj.length) throw new CalcError(`Index ${i} is outside the vector (it has ${obj.length} values, numbered from 1).`);
+      if (typeof i !== 'number' || !Number.isInteger(i)) throw new CalcError(M().wholeIndex);
+      if (i < 1 || i > obj.length) throw new CalcError(M().indexOutside(i, obj.length));
       return obj[i - 1];
     }
     case 'AssignmentNode':
     case 'FunctionAssignmentNode':
-      throw new CalcError('Only one "=" is allowed per line, with a name on its left (like R1 = 4.7 kΩ).');
+      throw new CalcError(M().oneEquals);
     case 'RelationalNode':
     case 'ConditionalNode':
-      throw new CalcError('Comparisons and conditions are not supported yet.');
+      throw new CalcError(M().noComparisons);
     default:
-      throw new CalcError("This kind of expression isn't supported yet.");
+      throw new CalcError(M().expressionUnsupported);
   }
 }
 
 function syntaxMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/Unexpected end of expression/.test(msg)) return 'The line ends too early. Is something missing after an operator?';
-  if (/Parenthesis \) expected/.test(msg)) return 'A closing bracket ")" is missing.';
-  if (/Unexpected operator \)|Unexpected "\)"/.test(msg) || /Parenthesis \( expected/.test(msg)) return 'There is a ")" without a matching "(".';
-  if (/Bracket \] expected|Unexpected operator ]|Unexpected "]"/.test(msg)) return 'Square brackets [ ] do not match.';
-  if (/Value expected/.test(msg)) return 'A value is missing, for example two operators in a row.';
-  return "I couldn't read this line. Check for typos or missing operators.";
+  if (/Unexpected end of expression/.test(msg)) return M().endsEarly;
+  if (/Parenthesis \) expected/.test(msg)) return M().missingClose;
+  if (/Unexpected operator \)|Unexpected "\)"/.test(msg) || /Parenthesis \( expected/.test(msg)) return M().extraClose;
+  if (/Bracket \] expected|Unexpected operator ]|Unexpected "]"/.test(msg)) return M().squareMismatch;
+  if (/Value expected/.test(msg)) return M().valueMissing;
+  return M().unreadable;
 }
 
 /** Split "expr to unit" at the last top-level " to ". */
@@ -483,7 +477,7 @@ export function normalizeName(name: string): string {
 /** Parse an expression (with an optional "to unit"). Throws CalcError on bad syntax. */
 export function parseExpression(text: string, allowTo = true): Parsed {
   const { expr, target } = allowTo ? splitTo(text) : { expr: text, target: undefined };
-  if (!expr.trim()) throw new CalcError(target !== undefined ? 'There is nothing to calculate before "to".' : 'Nothing to calculate.');
+  if (!expr.trim()) throw new CalcError(target !== undefined ? M().nothingBeforeTo : M().nothingToCalculate);
   const { text: rewritten, literals } = rewriteLiterals(expr);
   let tree: MathNode;
   try {
@@ -497,7 +491,7 @@ export function parseExpression(text: string, allowTo = true): Parsed {
     try {
       math.unit(unitText);
     } catch {
-      throw new CalcError(`"${target}" is not a unit I know.`);
+      throw new CalcError(M().unknownUnit(target));
     }
   }
   return { tree, literals, target: unitText };
@@ -514,12 +508,11 @@ export interface Evaluated {
 function convert(v: Scalar, unitText: string): Scalar {
   const targetUnit = math.unit(unitText);
   if (!isUnit(v)) {
-    throw new CalcError(`Can't convert ${described(v)} to ${prettyUnitText(unitText)}: the number has no unit.`);
+    throw new CalcError(M().convertNoUnit(described(v), prettyUnitText(unitText)));
   }
   if (!sameDims(dimsOf(v), dimsOf(targetUnit))) {
-    throw new CalcError(
-      `Can't convert ${described(v)} to ${prettyUnitText(unitText)}, which is ${describeKind(targetUnit).replace('a plain number', 'unitless')}.`,
-    );
+    const kind = isDimensionless(targetUnit) ? M().unitless : describeKind(targetUnit);
+    throw new CalcError(M().convertKind(described(v), prettyUnitText(unitText), kind));
   }
   return v.to(unitText);
 }

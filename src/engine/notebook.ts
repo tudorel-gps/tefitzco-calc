@@ -11,6 +11,7 @@
 //   meas = csv                  data table; the CSV text comes with the line
 //   plot V_C(t) for t = 0 to 3 s   plot (see plot.ts)
 
+import { M, setMessageLanguage, type MessageLang } from './messages';
 import type { MathNode } from 'mathjs';
 import { type Value, isVector } from './units';
 import { CONSTANTS } from './constants';
@@ -115,9 +116,9 @@ function classify(raw: string): Classified {
   return { kind: 'expression', text };
 }
 
-function checkName(name: string, what: string): void {
-  if (RESERVED.has(name)) throw new CalcError(`"${name}" is a built-in name. Pick another ${what} name.`);
-  if (name.startsWith('__')) throw new CalcError(`Names cannot start with "__".`);
+function checkName(name: string, what: 'function' | 'parameter' | 'variable' | 'table'): void {
+  if (RESERVED.has(name)) throw new CalcError(M().builtinName(name, what));
+  if (name.startsWith('__')) throw new CalcError(M().noDoubleUnderscore);
 }
 
 /** Split "a, b, f(c, d)" at top-level commas. */
@@ -170,6 +171,21 @@ export function evaluateNotebook(
   lines: string[],
   settings: FormatSettings = DEFAULT_SETTINGS,
   data: readonly (string | undefined | null)[] = [],
+  lang: MessageLang = 'en',
+): LineResult[] {
+  // Messages come out in `lang`; anything evaluated afterwards is English again.
+  setMessageLanguage(lang);
+  try {
+    return evaluateLines(lines, settings, data);
+  } finally {
+    setMessageLanguage('en');
+  }
+}
+
+function evaluateLines(
+  lines: string[],
+  settings: FormatSettings,
+  data: readonly (string | undefined | null)[],
 ): LineResult[] {
   const parsed = lines.map(classify);
   const scope = new Map<string, Value>();
@@ -195,9 +211,9 @@ export function evaluateNotebook(
         case 'function': {
           const name = line.name!;
           checkName(name, 'function');
-          if (!line.text) throw new CalcError(`Nothing after "=". Write a formula, like ${name}(x) = x^2.`);
+          if (!line.text) throw new CalcError(M().nothingAfterFunction(name));
           const params = line.params!;
-          if (new Set(params).size !== params.length) throw new CalcError('Each parameter name may appear only once.');
+          if (new Set(params).size !== params.length) throw new CalcError(M().duplicateParameter);
           params.forEach((q) => checkName(q, 'parameter'));
           p = parseExpression(line.text, false);
           const head = `${nameTex(name)}\\left(${params.map(nameTex).join(',\\ ')}\\right)`;
@@ -206,12 +222,12 @@ export function evaluateNotebook(
           const used = namesUsed(p.tree);
           for (const s of used.symbols) {
             if (params.includes(s) || scope.has(s) || tables.has(s) || p.literals.has(s) || s in CONSTANTS) continue;
-            if (failed.has(s)) throw new CalcError(`${s} has no value because line ${failed.get(s)} has an error.`);
-            throw new CalcError(`${s} is not defined. Add it as a parameter, ${name}(${[...params, s].join(', ')}), or define it above.`);
+            if (failed.has(s)) throw new CalcError(M().failedAbove(s, failed.get(s)!));
+            throw new CalcError(M().notParameter(s, `${name}(${[...params, s].join(', ')})`));
           }
           for (const f of used.calls) {
             if (f in FUNCTIONS || functions.has(f) || p.literals.has(f)) continue;
-            throw new CalcError(f === name ? `${name} cannot call itself.` : `There is no function called ${f}().`);
+            throw new CalcError(f === name ? M().callsItself(name) : M().noFunction(f));
           }
           functions.set(name, { name, params, parsed: p, scope: new Map(scope), functions: new Map(functions), tables: new Map(tables) });
           failed.delete(name);
@@ -261,7 +277,7 @@ export function evaluateNotebook(
 
         case 'table': {
           const args = splitArgs(line.text);
-          if (!args.length) throw new CalcError('List the columns, like table(R, I, P).');
+          if (!args.length) throw new CalcError(M().listColumns);
           const cols = args.map((a) => {
             const cp = parseExpression(a);
             return { p: cp, ev: evaluateParsed(cp, ctx) };
@@ -269,7 +285,7 @@ export function evaluateNotebook(
           const lengths = cols.map((c) => (isVector(c.ev.value) ? c.ev.value.length : 1));
           const rows = Math.max(...lengths);
           const bad = lengths.find((n) => n !== 1 && n !== rows);
-          if (bad !== undefined) throw new CalcError(`All columns need the same number of values (found ${rows} and ${bad}).`);
+          if (bad !== undefined) throw new CalcError(M().columnLengths(rows, bad));
           const formatted = cols.map((c) => {
             const v = c.ev.value;
             return formatColumn(isVector(v) ? v : Array(rows).fill(v), settings, c.ev.target);
@@ -289,7 +305,7 @@ export function evaluateNotebook(
         case 'expression': {
           if (line.name) {
             checkName(line.name, 'variable');
-            if (!line.text) throw new CalcError(`Nothing after "=". Write a value, like ${line.name} = 4.7 kΩ.`);
+            if (!line.text) throw new CalcError(M().nothingAfterVariable(line.name));
           }
           p = parseExpression(line.text);
           const formula = exprTex(p, { settings });
@@ -317,7 +333,7 @@ export function evaluateNotebook(
         }
       }
     } catch (e) {
-      result.error = e instanceof CalcError ? e.message : 'Something went wrong while calculating this line.';
+      result.error = e instanceof CalcError ? e.message : M().internal;
       result.value = undefined;
       result.display = undefined;
       result.texSteps = undefined;

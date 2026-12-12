@@ -13,6 +13,7 @@
 // formula is drawn as a line. Everything plotted on one axis must be the same
 // kind of quantity.
 
+import { M } from './messages';
 import type { MathNode } from 'mathjs';
 import { math, type Scalar, type Value, isUnit, isVector, dimsOf, findDimension } from './units';
 import { CalcError, evaluateParsed, parseExpression, described, type EvalContext } from './evaluate';
@@ -106,7 +107,7 @@ const WITH_FIT = /\s+with\s+(?:a\s+)?(?:linear\s+|straight[- ]line\s+)?fit\s*$/i
 /** Read the text after "plot". Throws CalcError if it can't be read. */
 export function parsePlotSpec(text: string): PlotSpec {
   let rest = text.trim();
-  if (!rest) throw new CalcError('Say what to plot, like: plot sin(x) for x = 0 to 6.');
+  if (!rest) throw new CalcError(M().plotWhat);
   const fit = WITH_FIT.test(rest);
   rest = rest.replace(WITH_FIT, '');
   let forVar: PlotSpec['forVar'];
@@ -115,20 +116,20 @@ export function parsePlotSpec(text: string): PlotSpec {
     forVar = { name: m[1].replace(/µ/g, 'μ'), from: m[2].trim(), to: m[3].trim() };
     rest = ` ${rest}`.slice(0, m.index).trim();
   } else if (/\sfor\s/.test(` ${rest} `)) {
-    throw new CalcError('Write the range as "for x = start to end", like: plot x^2 for x = 0 to 5.');
+    throw new CalcError(M().plotRange);
   }
   const parts = splitTop(rest, /\s*,\s*/y);
-  if (parts.some((p) => !p)) throw new CalcError('A curve is missing between two commas.');
-  if (parts.length > MAX_SERIES) throw new CalcError(`At most ${MAX_SERIES} curves fit on one plot.`);
+  if (parts.some((p) => !p)) throw new CalcError(M().missingCurve);
+  if (parts.length > MAX_SERIES) throw new CalcError(M().tooManyCurves(MAX_SERIES));
   const series = parts.map((p) => {
     const vs = splitTop(p, /\s+vs\.?\s+/y);
-    if (vs.length > 2) throw new CalcError(`Use "vs" once per curve: ${p}`);
+    if (vs.length > 2) throw new CalcError(M().vsOnce(p));
     return vs.length === 2 ? { y: vs[0], x: vs[1] } : { y: vs[0] };
   });
   if (!forVar) {
     const lastX = [...series].reverse().find((s) => s.x)?.x;
     if (!lastX) {
-      throw new CalcError('Say what to plot against: "plot y vs x" for data, or "plot f(x) for x = 0 to 10" for a formula.');
+      throw new CalcError(M().plotAgainst);
     }
     for (const s of series) s.x ??= lastX;
   }
@@ -143,9 +144,9 @@ function isData(tree: MathNode): boolean {
   return t.type === 'AccessorNode' && !!(t as unknown as { index: { dotNotation?: boolean } }).index.dotNotation;
 }
 
-function scalarAt(text: string, what: string, ctx: EvalContext): Scalar {
+function scalarAt(text: string, what: 'start' | 'end', ctx: EvalContext): Scalar {
   const v = evaluateParsed(parseExpression(text, false), ctx).value;
-  if (isVector(v)) throw new CalcError(`The ${what} of the range must be one value, but it is ${described(v)}.`);
+  if (isVector(v)) throw new CalcError(M().rangeEndOne(what, described(v)));
   return v;
 }
 
@@ -154,12 +155,12 @@ function samples(from: Scalar, to: Scalar, name: string): Scalar[] {
   // "for t = 0 to 5 s": a bare 0 takes the unit of the end.
   if (!isUnit(from) && from === 0 && isUnit(to)) from = math.unit(0, to.formatUnits());
   if (isUnit(from) !== isUnit(to) || (isUnit(from) && isUnit(to) && !from.equalBase(to))) {
-    throw new CalcError(`The range for ${name} starts with ${described(from)} but ends with ${described(to)}; they must be the same kind of quantity.`);
+    throw new CalcError(M().rangeKinds(name, described(from), described(to)));
   }
   const unit = isUnit(from) ? from.formatUnits() : '';
   const a = isUnit(from) ? from.toNumber(unit) : from;
   const b = isUnit(to) ? to.toNumber(unit) : (to as number);
-  if (a === b) throw new CalcError(`The range for ${name} starts and ends at the same value.`);
+  if (a === b) throw new CalcError(M().rangeSame(name));
   return Array.from({ length: SAMPLES }, (_, i) => {
     const x = a + ((b - a) * i) / (SAMPLES - 1);
     return unit ? math.unit(x, unit) : x;
@@ -168,7 +169,7 @@ function samples(from: Scalar, to: Scalar, name: string): Scalar[] {
 
 function asColumn(v: Value, n: number, label: string): Scalar[] {
   if (!isVector(v)) return Array(n).fill(v);
-  if (v.length !== n) throw new CalcError(`${label} has ${v.length} values but its x has ${n}.`);
+  if (v.length !== n) throw new CalcError(M().seriesLength(label, v.length, n));
   return v;
 }
 
@@ -184,7 +185,7 @@ function sweep(text: string, name: string, xs: Scalar[], ctx: EvalContext): (Sca
     const ys = xs.map((x) => {
       try {
         const v = at(x);
-        if (isVector(v)) throw new CalcError(`${text} gives a vector at each point; plot one value per point.`);
+        if (isVector(v)) throw new CalcError(M().vectorPerPoint(text));
         return v;
       } catch (e) {
         firstError ??= e;
@@ -231,7 +232,7 @@ export function evaluatePlot(spec: PlotSpec, ctx: EvalContext, settings: FormatS
     const p = parseExpression(s.y, false);
     if (s.x !== undefined) {
       const xv = evaluateParsed(parseExpression(s.x, false), ctx).value;
-      if (!isVector(xv)) throw new CalcError(`To plot against ${s.x} it must be a list of values (a vector or a table column), but it is ${described(xv)}.`);
+      if (!isVector(xv)) throw new CalcError(M().againstList(s.x, described(xv)));
       const ys = asColumn(evaluateParsed(p, ctx).value, xv.length, s.y);
       return { label: s.y, xs: xv as Scalar[], ys: ys as (Scalar | undefined)[], style: isData(p.tree) ? 'points' as const : 'line' as const, xText: s.x };
     }
@@ -268,7 +269,7 @@ export function evaluatePlot(spec: PlotSpec, ctx: EvalContext, settings: FormatS
       try {
         f = fitLine(pairs.map((q) => q[0]), pairs.map((q) => q[1]));
       } catch (e) {
-        if (e instanceof CalcError) throw new CalcError(`Can't fit ${r.label}: ${e.message}`);
+        if (e instanceof CalcError) throw new CalcError(M().cantFit(r.label, e.message));
         throw e;
       }
       const s = series[i];

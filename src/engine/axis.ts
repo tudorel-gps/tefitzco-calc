@@ -6,6 +6,7 @@
 // that are very large or small get a common power of ten in the label
 // instead: "v [10⁶ m/s]".
 
+import { M } from './messages';
 import { type Scalar, isUnit, dimsOf, sameDims, describeKind, prettyUnitText, superscript } from './units';
 import { commonUnit } from './format';
 import { CalcError } from './evaluate';
@@ -96,9 +97,7 @@ export function axisUnit(values: Scalar[], what: string): AxisUnit {
   if (first === undefined) throw new Error('axisUnit needs at least one value');
   for (const v of finite) {
     if (!sameDims(dimsOf(v), dimsOf(first))) {
-      throw new CalcError(
-        `Can't put ${describeKind(first)} and ${describeKind(v)} on the same ${what}: they are different kinds of quantity.`,
-      );
+      throw new CalcError(M().axisMix(describeKind(first), describeKind(v), what.startsWith('y') ? 'y' : 'x'));
     }
   }
   // Axes always use SI prefixes, whatever the notation setting.

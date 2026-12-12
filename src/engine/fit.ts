@@ -10,6 +10,7 @@
 // uncertainty in x. With exactly 2 points the line is exact and the
 // uncertainties cannot be estimated (they are reported as missing).
 
+import { M } from './messages';
 import type { Unit } from 'mathjs';
 import { math, type Scalar, isUnit, dimsOf, sameDims, describeKind } from './units';
 import { CalcError, toSINumber } from './evaluate';
@@ -29,8 +30,8 @@ export interface LineFitNumbers {
 /** Least-squares line through plain numbers. */
 export function fitLineNumbers(x: number[], y: number[]): LineFitNumbers {
   const n = x.length;
-  if (n !== y.length) throw new CalcError(`A fit needs the same number of x and y values (got ${x.length} and ${y.length}).`);
-  if (n < 2) throw new CalcError('A straight-line fit needs at least 2 points.');
+  if (n !== y.length) throw new CalcError(M().fitCount(x.length, y.length));
+  if (n < 2) throw new CalcError(M().fitTwoPoints);
   const mx = x.reduce((s, v) => s + v, 0) / n;
   const my = y.reduce((s, v) => s + v, 0) / n;
   let sxx = 0;
@@ -41,7 +42,7 @@ export function fitLineNumbers(x: number[], y: number[]): LineFitNumbers {
     sxy += (x[i] - mx) * (y[i] - my);
     syy += (y[i] - my) ** 2;
   }
-  if (sxx === 0) throw new CalcError('A straight-line fit needs at least two different x values.');
+  if (sxx === 0) throw new CalcError(M().fitDistinctX);
   // Rounding noise far below the size of the data is shown as 0, not 4×10⁻¹⁶.
   const yScale = Math.max(...y.map(Math.abs));
   const xScale = Math.max(...x.map(Math.abs));
@@ -88,9 +89,9 @@ function tidy(v: Scalar): Scalar {
 
 /** Least-squares line through points with units: y = slope·x + intercept. */
 export function fitLine(xs: Scalar[], ys: Scalar[]): LineFit {
-  const kind = (vals: Scalar[], axis: string) => {
+  const kind = (vals: Scalar[], axis: 'x' | 'y') => {
     const odd = vals.find((v) => !sameDims(dimsOf(v), dimsOf(vals[0])));
-    if (odd !== undefined) throw new CalcError(`The ${axis} values mix ${describeKind(vals[0])} and ${describeKind(odd)}.`);
+    if (odd !== undefined) throw new CalcError(M().fitMix(axis, describeKind(vals[0]), describeKind(odd)));
   };
   kind(xs, 'x');
   kind(ys, 'y');

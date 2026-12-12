@@ -8,7 +8,7 @@ import { valueIn } from './helpers';
 
 function run(id: string, lang: Lang = 'en') {
   const d = exampleDoc(id, lang);
-  const results = evaluateNotebook(d.lines, d.settings, d.data);
+  const results = evaluateNotebook(d.lines, d.settings, d.data, lang);
   /** The result of the line with exactly this text. */
   const at = (text: string): LineResult => {
     const i = d.lines.indexOf(text);
@@ -24,7 +24,8 @@ describe('every example', () => {
       it(`${ex.id} (${lang}) runs with errors only where intended`, () => {
         const { d, results } = run(ex.id, lang);
         const errors = results.map((r, i) => (r.error ? `${d.lines[i]}: ${r.error}` : '')).filter(Boolean);
-        expect(errors).toEqual(ex.id === 'tour' ? [expect.stringMatching(/^V_in \+ I: Can't add a voltage/)] : []);
+        const tourError = lang === 'ro' ? /^V_in \+ I: Nu pot aduna o tensiune/ : /^V_in \+ I: Can't add a voltage/;
+        expect(errors).toEqual(ex.id === 'tour' ? [expect.stringMatching(tourError)] : []);
         expect(d.lines.length).toBe(ex.lines.length);
       });
     }

@@ -1,0 +1,357 @@
+// Every message the calculation engine shows to a person, in English and
+// Romanian. The engine picks the set with setMessageLanguage() at the start of
+// evaluateNotebook(); everything else (and every test that does not ask for a
+// language) uses English.
+//
+// Keywords that are typed in a line (to, solve, plot, for, near, vs, table)
+// stay English in both languages, because that is what the person types.
+
+export type MessageLang = 'en' | 'ro';
+
+const en = {
+  // kinds of quantity ("a voltage (5 V)")
+  plainNumber: 'a plain number',
+  vectorOf: (n: number) => `a vector of ${n} value${n === 1 ? '' : 's'}`,
+  kind: (name: string) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`,
+  quantityIn: (unit: string) => `a quantity in ${unit}`,
+  unitless: 'unitless',
+  and: 'and',
+
+  // results and arguments
+  thisCalculation: 'This calculation',
+  noRealResult: (what: string) => `${what} has no real-number result.`,
+  infinite: (what: string) => `${what} gives an infinite result.`,
+  needsSingle: (fn: string, kind: string) => `${fn}() needs a single value here, not ${kind}.`,
+  needsPlain: (fn: string, d: string) => `${fn}() needs a plain number, but got ${d}.`,
+  needsAngle: (fn: string, d: string) => `${fn}() needs an angle (like 30°) or a plain number, but got ${d}.`,
+  needsSameKind: (fn: string, a: string, b: string) => `${fn}() needs values of the same kind, but got ${a} and ${b}.`,
+  arity: (fn: string, n: number, got: number) => `${fn}() takes ${n} value${n === 1 ? '' : 's'}, but got ${got}.`,
+  atLeastOne: (fn: string) => `${fn}() needs at least one value.`,
+  needsVector: (fn: string, d: string) => `${fn}() needs a vector, like [1, 2, 3], but got ${d}.`,
+  dotLengths: (a: number, b: number) => `dot() needs two vectors of the same length (got ${a} and ${b}).`,
+  cross3: 'cross() needs two vectors with 3 values each.',
+  fnCantUse: (fn: string, ds: string[]) => `${fn}() can't use ${ds.join(', ')}.`,
+
+  // arithmetic
+  cantAdd: (a: string, b: string) => `Can't add ${a} and ${b}: they are different kinds of quantity.`,
+  cantSubtract: (b: string, a: string) => `Can't subtract ${b} from ${a}: they are different kinds of quantity.`,
+  forgotUnit: (x: string) => ` Did you forget a unit on ${x}?`,
+  divisionByZero: 'Division by zero.',
+  powerPlain: (d: string) => `The power in x^y must be a plain number, but got ${d}.`,
+  operatorUnsupported: (op: string) => `The operator "${op}" isn't supported yet.`,
+  cantUseOperator: (op: string, ds: string[]) => `Can't use "${op}" with ${ds.join(' and ')}.`,
+  vectorLengths: (a: number, b: number) => `Can't combine vectors of different lengths (${a} and ${b}).`,
+
+  // names
+  isTable: (name: string, first: string, cols: string) =>
+    `${name} is a table of data. Use one column, like ${name}.${first} (columns: ${cols}).`,
+  failedAbove: (name: string, line: number) => `${name} has no value because line ${line} has an error.`,
+  definedBelow: (name: string, line: number) => `${name} is defined further down (line ${line}). Move that line above this one.`,
+  isFunction: (name: string) => `${name} is a function; use it like ${name}(x).`,
+  undefinedUnit: (name: string, unit: string) =>
+    `${name} is not defined. To mean the unit ${unit}, put a number before it, like 1 ${unit}.`,
+  undefinedName: (name: string) => `${name} is not defined. Define it on a line above, like ${name} = 10.`,
+  inFunction: (sig: string, msg: string) => `In ${sig}: ${msg}`,
+  varNotFunction: (name: string) => `${name} is a variable, not a function. Use * to multiply: ${name} * (...)`,
+  fnFailedAbove: (name: string, line: number) => `${name}() can't be used because line ${line} has an error.`,
+  fnDefinedBelow: (name: string, line: number) =>
+    `${name}() is defined further down (line ${line}). Move that line above this one.`,
+  noFunction: (name: string) => `There is no function called ${name}().`,
+  builtinName: (name: string, what: 'function' | 'parameter' | 'variable' | 'table') =>
+    `"${name}" is a built-in name. Pick another ${what} name.`,
+  noDoubleUnderscore: 'Names cannot start with "__".',
+  nothingAfterFunction: (name: string) => `Nothing after "=". Write a formula, like ${name}(x) = x^2.`,
+  duplicateParameter: 'Each parameter name may appear only once.',
+  notParameter: (s: string, sig: string) => `${s} is not defined. Add it as a parameter, ${sig}, or define it above.`,
+  callsItself: (name: string) => `${name} cannot call itself.`,
+  nothingAfterVariable: (name: string) => `Nothing after "=". Write a value, like ${name} = 4.7 kΩ.`,
+
+  // vectors, ranges, tables
+  rangeStepZero: 'The step of a range cannot be zero.',
+  rangeEmpty: 'This range is empty: check the start, step and end.',
+  rangeTooBig: (count: number, max: number) => `This range has ${count} values; the limit is ${max}.`,
+  notATable: (name: string) => `Only a data table has columns (name.column), and ${name || 'this'} is not one.`,
+  noColumn: (name: string, col: string, cols: string) => `${name} has no column ${col}. Its columns are: ${cols}.`,
+  onlyNumbers: 'Only numbers can be used here.',
+  tableWholeLine: 'table() must be the whole line, like table(R, I).',
+  nestedVectors: "Vectors inside vectors (matrices) aren't supported yet.",
+  emptyVector: 'A vector needs at least one value.',
+  indexNotVector: (d: string) => `Only vectors can be indexed with [ ], but this is ${d}.`,
+  oneIndex: 'Use one index, like v[2].',
+  wholeIndex: 'An index must be a whole number, like v[2].',
+  indexOutside: (i: number, n: number) => `Index ${i} is outside the vector (it has ${n} values, numbered from 1).`,
+  listColumns: 'List the columns, like table(R, I, P).',
+  columnLengths: (a: number, b: number) => `All columns need the same number of values (found ${a} and ${b}).`,
+
+  // reading a line
+  oneEquals: 'Only one "=" is allowed per line, with a name on its left (like R1 = 4.7 kΩ).',
+  noComparisons: 'Comparisons and conditions are not supported yet.',
+  expressionUnsupported: "This kind of expression isn't supported yet.",
+  nothingBeforeTo: 'There is nothing to calculate before "to".',
+  nothingToCalculate: 'Nothing to calculate.',
+  endsEarly: 'The line ends too early. Is something missing after an operator?',
+  missingClose: 'A closing bracket ")" is missing.',
+  extraClose: 'There is a ")" without a matching "(".',
+  squareMismatch: 'Square brackets [ ] do not match.',
+  valueMissing: 'A value is missing, for example two operators in a row.',
+  unreadable: "I couldn't read this line. Check for typos or missing operators.",
+  internal: 'Something went wrong while calculating this line.',
+
+  // units
+  unknownUnit: (t: string) => `"${t}" is not a unit I know.`,
+  convertNoUnit: (d: string, u: string) => `Can't convert ${d} to ${u}: the number has no unit.`,
+  convertKind: (d: string, u: string, k: string) => `Can't convert ${d} to ${u}, which is ${k}.`,
+
+  // plots and fits
+  axisMix: (a: string, b: string, axis: 'x' | 'y') =>
+    `Can't put ${a} and ${b} on the same ${axis} axis: they are different kinds of quantity.`,
+  plotWhat: 'Say what to plot, like: plot sin(x) for x = 0 to 6.',
+  plotRange: 'Write the range as "for x = start to end", like: plot x^2 for x = 0 to 5.',
+  missingCurve: 'A curve is missing between two commas.',
+  tooManyCurves: (n: number) => `At most ${n} curves fit on one plot.`,
+  vsOnce: (p: string) => `Use "vs" once per curve: ${p}`,
+  plotAgainst: 'Say what to plot against: "plot y vs x" for data, or "plot f(x) for x = 0 to 10" for a formula.',
+  rangeEndOne: (end: 'start' | 'end', d: string) => `The ${end} of the range must be one value, but it is ${d}.`,
+  rangeKinds: (name: string, a: string, b: string) =>
+    `The range for ${name} starts with ${a} but ends with ${b}; they must be the same kind of quantity.`,
+  rangeSame: (name: string) => `The range for ${name} starts and ends at the same value.`,
+  seriesLength: (label: string, n: number, m: number) => `${label} has ${n} values but its x has ${m}.`,
+  vectorPerPoint: (text: string) => `${text} gives a vector at each point; plot one value per point.`,
+  againstList: (x: string, d: string) =>
+    `To plot against ${x} it must be a list of values (a vector or a table column), but it is ${d}.`,
+  cantFit: (label: string, msg: string) => `Can't fit ${label}: ${msg}`,
+  fitCount: (a: number, b: number) => `A fit needs the same number of x and y values (got ${a} and ${b}).`,
+  fitTwoPoints: 'A straight-line fit needs at least 2 points.',
+  fitDistinctX: 'A straight-line fit needs at least two different x values.',
+  fitMix: (axis: 'x' | 'y', a: string, b: string) => `The ${axis} values mix ${a} and ${b}.`,
+
+  // solve
+  oneEquation: 'Write one equation with a single "=", like: solve x^2 = 2 for x',
+  solveVector: 'solve works with single values, not vectors.',
+  bothSides: 'Both sides of the equation need something, like: solve x^2 = 2 for x',
+  notInEquation: (u: string) => `${u} does not appear in the equation.`,
+  nonzeroGuess: 'Use a starting guess that is not zero.',
+  solveUnit: (u: string, eq: string) =>
+    `I couldn't work out the unit of ${u}. Add a starting guess with a unit, like: solve ${eq} for ${u} near 1 V`,
+  guessSides: (u: string, a: string, b: string) =>
+    `With ${u} like the guess, the two sides are ${a} and ${b}. Check the unit of the guess.`,
+  noSolutionNear: (u: string) => `No solution found for ${u} near that guess. Try a different starting guess.`,
+  noSolution: (u: string, eq: string) => `No solution found for ${u}. Try giving a starting guess: solve ${eq} for ${u} near ...`,
+
+  // CSV data
+  csvNoData: 'There is no data yet. Paste CSV text or open a .csv file.',
+  csvTooManyColumns: (n: number, max: number) => `The data has ${n} columns; the limit is ${max}.`,
+  csvHeaderOnly: 'There is a header row but no data rows under it.',
+  csvTooManyRows: (n: number, max: number) => `The data has ${n} rows; the limit is ${max}.`,
+  csvHeaderUnit: (u: string, k: number) => `The unit "${u}" in the header of column ${k} is not a unit I know.`,
+  csvRowWidth: (r: number, n: number, w: number) => `Row ${r} has ${n} values but the first row has ${w}.`,
+  csvWhere: (r: number, col: string) => `row ${r}, column ${col}`,
+  csvEmptyCell: (where: string) => `The cell in ${where} is empty.`,
+  csvNotNumber: (cell: string, where: string) => `"${cell}" in ${where} is not a number.`,
+  csvDoubleUnit: (where: string) => `The cell in ${where} has its own unit, but the header already gives one.`,
+  csvColumnMix: (name: string, a: string, b: string) => `Column ${name} mixes ${a} and ${b}.`,
+};
+
+export type Messages = typeof en;
+
+/** "o valoare", "2 valori", "20 de valori", "101 valori" (Romanian puts "de" after 20–99 and round hundreds). */
+export function roCount(n: number, one: string, many: string): string {
+  if (n === 1) return one;
+  const r = Math.abs(n) % 100;
+  const de = Number.isInteger(n) && Math.abs(n) >= 20 && (r === 0 || r >= 20);
+  return `${n}${de ? ' de' : ''} ${many}`;
+}
+const values = (n: number) => roCount(n, 'o valoare', 'valori');
+
+/** Kinds of quantity, with the Romanian indefinite article. */
+const RO_KINDS: Record<string, string> = {
+  length: 'o lungime',
+  mass: 'o masă',
+  time: 'un timp',
+  current: 'un curent',
+  temperature: 'o temperatură',
+  'luminous intensity': 'o intensitate luminoasă',
+  'amount of substance': 'o cantitate de substanță',
+  angle: 'un unghi',
+  area: 'o arie',
+  volume: 'un volum',
+  speed: 'o viteză',
+  acceleration: 'o accelerație',
+  frequency: 'o frecvență',
+  'angular speed': 'o viteză unghiulară',
+  force: 'o forță',
+  pressure: 'o presiune',
+  energy: 'o energie',
+  power: 'o putere',
+  density: 'o densitate',
+  momentum: 'un impuls',
+  charge: 'o sarcină electrică',
+  voltage: 'o tensiune',
+  resistance: 'o rezistență',
+  conductance: 'o conductanță',
+  capacitance: 'o capacitate',
+  inductance: 'o inductanță',
+  'magnetic flux': 'un flux magnetic',
+  'magnetic flux density': 'o inducție magnetică',
+  resistivity: 'o rezistivitate',
+  conductivity: 'o conductivitate',
+  permittivity: 'o permitivitate',
+  permeability: 'o permeabilitate',
+  'electric field': 'un câmp electric',
+  'magnetic field strength': 'o intensitate a câmpului magnetic',
+  'current density': 'o densitate de curent',
+  'heat capacity': 'o capacitate termică',
+  'specific heat': 'o căldură specifică',
+  'thermal conductivity': 'o conductivitate termică',
+  'heat flux': 'o densitate de flux termic',
+  'dynamic viscosity': 'o vâscozitate dinamică',
+  'kinematic viscosity': 'o vâscozitate cinematică',
+  'volume flow rate': 'un debit volumic',
+  'mass flow rate': 'un debit masic',
+};
+
+const RO_NAME_KIND = { function: 'funcție', parameter: 'parametru', variable: 'variabilă', table: 'tabel' } as const;
+const DIFFERENT = 'sunt mărimi de feluri diferite';
+
+const ro: Messages = {
+  plainNumber: 'un număr fără unitate',
+  vectorOf: (n) => `un vector cu ${values(n)}`,
+  kind: (name) => RO_KINDS[name] ?? `o mărime (${name})`,
+  quantityIn: (unit) => `o mărime în ${unit}`,
+  unitless: 'fără unitate',
+  and: 'și',
+
+  thisCalculation: 'Acest calcul',
+  noRealResult: (what) => `${what} nu are un rezultat real.`,
+  infinite: (what) => `${what} dă un rezultat infinit.`,
+  needsSingle: (fn, kind) => `${fn}() are nevoie aici de o singură valoare, nu de ${kind}.`,
+  needsPlain: (fn, d) => `${fn}() are nevoie de un număr fără unitate, dar a primit ${d}.`,
+  needsAngle: (fn, d) => `${fn}() are nevoie de un unghi (de exemplu 30°) sau de un număr fără unitate, dar a primit ${d}.`,
+  needsSameKind: (fn, a, b) => `${fn}() are nevoie de valori de același fel, dar a primit ${a} și ${b}.`,
+  arity: (fn, n, got) => `${fn}() primește ${values(n)}, dar a primit ${got}.`,
+  atLeastOne: (fn) => `${fn}() are nevoie de cel puțin o valoare.`,
+  needsVector: (fn, d) => `${fn}() are nevoie de un vector, de exemplu [1, 2, 3], dar a primit ${d}.`,
+  dotLengths: (a, b) => `dot() are nevoie de doi vectori de aceeași lungime (a primit ${a} și ${b}).`,
+  cross3: 'cross() are nevoie de doi vectori cu câte 3 valori.',
+  fnCantUse: (fn, ds) => `${fn}() nu poate folosi ${ds.join(', ')}.`,
+
+  cantAdd: (a, b) => `Nu pot aduna ${a} cu ${b}: ${DIFFERENT}.`,
+  cantSubtract: (b, a) => `Nu pot scădea ${b} din ${a}: ${DIFFERENT}.`,
+  forgotUnit: (x) => ` Ați uitat unitatea de măsură la ${x}?`,
+  divisionByZero: 'Împărțire la zero.',
+  powerPlain: (d) => `Exponentul din x^y trebuie să fie un număr fără unitate, dar este ${d}.`,
+  operatorUnsupported: (op) => `Operatorul „${op}” nu este încă disponibil.`,
+  cantUseOperator: (op, ds) => `Nu pot folosi „${op}” cu ${ds.join(' și ')}.`,
+  vectorLengths: (a, b) => `Nu pot combina vectori de lungimi diferite (${a} și ${b}).`,
+
+  isTable: (name, first, cols) => `${name} este un tabel de date. Folosiți o coloană, de exemplu ${name}.${first} (coloane: ${cols}).`,
+  failedAbove: (name, line) => `${name} nu are valoare, pentru că linia ${line} are o eroare.`,
+  definedBelow: (name, line) => `${name} este definit mai jos (linia ${line}). Mutați linia aceea deasupra acesteia.`,
+  isFunction: (name) => `${name} este o funcție; folosiți-o așa: ${name}(x).`,
+  undefinedUnit: (name, unit) => `${name} nu este definit. Pentru unitatea ${unit}, puneți un număr înaintea ei, de exemplu 1 ${unit}.`,
+  undefinedName: (name) => `${name} nu este definit. Definiți-l pe o linie de mai sus, de exemplu ${name} = 10.`,
+  inFunction: (sig, msg) => `În ${sig}: ${msg}`,
+  varNotFunction: (name) => `${name} este o variabilă, nu o funcție. Pentru înmulțire folosiți *: ${name} * (...)`,
+  fnFailedAbove: (name, line) => `${name}() nu poate fi folosită, pentru că linia ${line} are o eroare.`,
+  fnDefinedBelow: (name, line) => `${name}() este definită mai jos (linia ${line}). Mutați linia aceea deasupra acesteia.`,
+  noFunction: (name) => `Nu există nicio funcție numită ${name}().`,
+  builtinName: (name, what) => `„${name}” este un nume predefinit. Alegeți alt nume de ${RO_NAME_KIND[what]}.`,
+  noDoubleUnderscore: 'Numele nu pot începe cu „__”.',
+  nothingAfterFunction: (name) => `Nu există nimic după „=”. Scrieți o formulă, de exemplu ${name}(x) = x^2.`,
+  duplicateParameter: 'Fiecare nume de parametru poate apărea o singură dată.',
+  notParameter: (s, sig) => `${s} nu este definit. Adăugați-l ca parametru, ${sig}, sau definiți-l mai sus.`,
+  callsItself: (name) => `${name} nu se poate apela pe sine.`,
+  nothingAfterVariable: (name) => `Nu există nimic după „=”. Scrieți o valoare, de exemplu ${name} = 4.7 kΩ.`,
+
+  rangeStepZero: 'Pasul unui interval nu poate fi zero.',
+  rangeEmpty: 'Intervalul este gol: verificați începutul, pasul și sfârșitul.',
+  rangeTooBig: (count, max) => `Intervalul are ${values(count)}; limita este ${max}.`,
+  notATable: (name) => `Doar un tabel de date are coloane (nume.coloană), iar ${name || 'aceasta'} nu este un tabel de date.`,
+  noColumn: (name, col, cols) => `${name} nu are coloana ${col}. Coloanele lui sunt: ${cols}.`,
+  onlyNumbers: 'Aici se pot folosi doar numere.',
+  tableWholeLine: 'table() trebuie să fie singur pe linie, de exemplu table(R, I).',
+  nestedVectors: 'Vectorii în vectori (matricele) nu sunt încă disponibili.',
+  emptyVector: 'Un vector are nevoie de cel puțin o valoare.',
+  indexNotVector: (d) => `Doar vectorii pot fi indexați cu [ ], dar aici este ${d}.`,
+  oneIndex: 'Folosiți un singur indice, de exemplu v[2].',
+  wholeIndex: 'Indicele trebuie să fie un număr întreg, de exemplu v[2].',
+  indexOutside: (i, n) => `Indicele ${i} este în afara vectorului (vectorul are ${values(n)}, numerotate de la 1).`,
+  listColumns: 'Enumerați coloanele, de exemplu table(R, I, P).',
+  columnLengths: (a, b) => `Toate coloanele trebuie să aibă același număr de valori (am găsit ${a} și ${b}).`,
+
+  oneEquals: 'Pe o linie este permis un singur „=”, cu un nume în stânga lui (de exemplu R1 = 4.7 kΩ).',
+  noComparisons: 'Comparațiile și condițiile nu sunt încă disponibile.',
+  expressionUnsupported: 'Acest tip de expresie nu este încă disponibil.',
+  nothingBeforeTo: 'Nu există nimic de calculat înainte de „to”.',
+  nothingToCalculate: 'Nu există nimic de calculat.',
+  endsEarly: 'Linia se termină prea devreme. Lipsește ceva după un operator?',
+  missingClose: 'Lipsește o paranteză de închidere „)”.',
+  extraClose: 'Există o paranteză „)” fără „(” pereche.',
+  squareMismatch: 'Parantezele drepte [ ] nu se potrivesc.',
+  valueMissing: 'Lipsește o valoare, de exemplu sunt doi operatori la rând.',
+  unreadable: 'Nu am putut citi această linie. Verificați dacă există greșeli de scriere sau operatori lipsă.',
+  internal: 'Ceva nu a mers bine la calculul acestei linii.',
+
+  unknownUnit: (t) => `„${t}” nu este o unitate de măsură cunoscută.`,
+  convertNoUnit: (d, u) => `Nu pot converti ${d} în ${u}: numărul nu are unitate de măsură.`,
+  convertKind: (d, u, k) => `Nu pot converti ${d} în ${u}, care este ${k}.`,
+
+  axisMix: (a, b, axis) => `Nu pot pune ${a} și ${b} pe aceeași axă ${axis}: ${DIFFERENT}.`,
+  plotWhat: 'Spuneți ce să fie reprezentat, de exemplu: plot sin(x) for x = 0 to 6.',
+  plotRange: 'Scrieți intervalul sub forma „for x = început to sfârșit”, de exemplu: plot x^2 for x = 0 to 5.',
+  missingCurve: 'Lipsește o curbă între două virgule.',
+  tooManyCurves: (n) => `Un grafic poate avea cel mult ${n} curbe.`,
+  vsOnce: (p) => `Folosiți „vs” o singură dată pentru fiecare curbă: ${p}`,
+  plotAgainst: 'Spuneți în funcție de ce să fie reprezentat: „plot y vs x” pentru date sau „plot f(x) for x = 0 to 10” pentru o formulă.',
+  rangeEndOne: (end, d) => `${end === 'start' ? 'Începutul' : 'Sfârșitul'} intervalului trebuie să fie o singură valoare, dar este ${d}.`,
+  rangeKinds: (name, a, b) =>
+    `Intervalul pentru ${name} începe cu ${a}, dar se termină cu ${b}; trebuie să fie mărimi de același fel.`,
+  rangeSame: (name) => `Intervalul pentru ${name} începe și se termină la aceeași valoare.`,
+  seriesLength: (label, n, m) => `${label} are ${values(n)}, dar x-ul său are ${m}.`,
+  vectorPerPoint: (text) => `${text} dă un vector în fiecare punct; reprezentați o singură valoare pe punct.`,
+  againstList: (x, d) =>
+    `Pentru a reprezenta în funcție de ${x}, acesta trebuie să fie o listă de valori (un vector sau o coloană de tabel), dar este ${d}.`,
+  cantFit: (label, msg) => `Nu pot trasa dreapta de regresie pentru ${label}: ${msg}`,
+  fitCount: (a, b) => `Dreapta de regresie are nevoie de tot atâtea valori x câte valori y (a primit ${a} și ${b}).`,
+  fitTwoPoints: 'Dreapta de regresie are nevoie de cel puțin 2 puncte.',
+  fitDistinctX: 'Dreapta de regresie are nevoie de cel puțin două valori x diferite.',
+  fitMix: (axis, a, b) => `Valorile ${axis} amestecă ${a} și ${b}.`,
+
+  oneEquation: 'Scrieți o singură ecuație, cu un singur „=”, de exemplu: solve x^2 = 2 for x',
+  solveVector: 'solve lucrează cu valori simple, nu cu vectori.',
+  bothSides: 'Ambele părți ale ecuației trebuie completate, de exemplu: solve x^2 = 2 for x',
+  notInEquation: (u) => `${u} nu apare în ecuație.`,
+  nonzeroGuess: 'Folosiți o valoare de pornire diferită de zero.',
+  solveUnit: (u, eq) =>
+    `Nu am putut deduce unitatea de măsură a lui ${u}. Adăugați o valoare de pornire cu unitate, de exemplu: solve ${eq} for ${u} near 1 V`,
+  guessSides: (u, a, b) =>
+    `Cu ${u} de felul valorii de pornire, cele două părți sunt ${a} și ${b}. Verificați unitatea valorii de pornire.`,
+  noSolutionNear: (u) => `Nu am găsit nicio soluție pentru ${u} în apropierea acelei valori. Încercați altă valoare de pornire.`,
+  noSolution: (u, eq) => `Nu am găsit nicio soluție pentru ${u}. Încercați să dați o valoare de pornire: solve ${eq} for ${u} near ...`,
+
+  csvNoData: 'Încă nu există date. Lipiți text CSV sau deschideți un fișier .csv.',
+  csvTooManyColumns: (n, max) => `Datele au ${roCount(n, 'o coloană', 'coloane')}; limita este ${max}.`,
+  csvHeaderOnly: 'Există un rând de antet, dar niciun rând de date sub el.',
+  csvTooManyRows: (n, max) => `Datele au ${roCount(n, 'un rând', 'rânduri')}; limita este ${max}.`,
+  csvHeaderUnit: (u, k) => `Unitatea „${u}” din antetul coloanei ${k} nu este o unitate de măsură cunoscută.`,
+  csvRowWidth: (r, n, w) => `Rândul ${r} are ${values(n)}, dar primul rând are ${w}.`,
+  csvWhere: (r, col) => `rândul ${r}, coloana ${col}`,
+  csvEmptyCell: (where) => `Celula din ${where} este goală.`,
+  csvNotNumber: (cell, where) => `„${cell}” din ${where} nu este un număr.`,
+  csvDoubleUnit: (where) => `Celula din ${where} are propria unitate de măsură, dar antetul dă deja una.`,
+  csvColumnMix: (name, a, b) => `Coloana ${name} amestecă ${a} și ${b}.`,
+};
+
+export const MESSAGES: Record<MessageLang, Messages> = { en, ro };
+
+let current: Messages = en;
+
+/** Choose the language of the messages produced from now on. */
+export function setMessageLanguage(lang: MessageLang): void {
+  current = MESSAGES[lang] ?? en;
+}
+
+/** The messages in the current language. */
+export function M(): Messages {
+  return current;
+}
