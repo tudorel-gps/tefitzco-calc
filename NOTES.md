@@ -20,8 +20,8 @@ Cloudflare Pages at calc.tefitzco.com.
   in Romanian, the GitHub link in one constant, README completed (local
   run, link setting, untested areas, deploy to calc.tefitzco.com). All
   tests and the production build pass. The repository is public at
-  https://github.com/tudorel-gps/tefitzco-calc; the latest commits are
-  local only (not pushed). Not yet deployed to Cloudflare Pages.
+  https://github.com/tudorel-gps/tefitzco-calc. Not yet deployed to
+  Cloudflare Pages.
 - **Open-source foundations** (done, 2026-12-12): README for newcomers,
   CONTRIBUTING, CODE_OF_CONDUCT (Contributor Covenant 2.1), SECURITY,
   CHANGELOG (0.1.0), issue forms (bug, wrong calculation result, feature),
