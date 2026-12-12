@@ -1,147 +1,113 @@
 import 'katex/dist/katex.min.css';
 import './style.css';
 import katex from 'katex';
-import {
-  evaluateNotebook,
-  axisValueText,
-  DEFAULT_SETTINGS,
-  type FormatSettings,
-  type Notation,
-  type LineResult,
-  type PlotResult,
-} from './engine';
-import { plotSvg, layout, marker, LIGHT, DARK, type PlotTheme } from './plotsvg';
+import { evaluateNotebook, DEFAULT_SETTINGS, type Notation, type LineResult } from './engine';
+import { LIGHT, DARK, plotSvg, type PlotTheme } from './plotsvg';
+import { createPlotView, type PlotView } from './plotview';
+import { EXAMPLES, exampleDoc, exampleTitle, type Lang } from './examples';
+import { WORDS, fill, initialLang, type Words } from './i18n';
+import { DocError, emptyDoc, fileName, fromHash, fromJson, hasNotebook, parse, serialize, toHash, toJson, type NotebookDoc } from './doc';
+import { toMarkdown } from './markdown';
 
-const STORAGE_KEY = 'tefitzco-calc:v1';
+// ---- preferences and the saved notebook -------------------------------------------
 
-const EXAMPLE_MEASUREMENTS = [
-  'I [mA],V [V]',
-  '0,0.03',
-  '0.5,2.31',
-  '1.0,4.74',
-  '1.5,7.02',
-  '2.0,9.45',
-  '2.5,11.71',
-].join('\n');
+const DOC_KEY = 'tefitzco-calc:v1';
+const PREFS_KEY = 'tefitzco-calc:prefs';
 
-const EXAMPLE: [string, string?][] = [
-  ["# Ohm's law (press Steps to see the numbers plugged in)"],
-  ['V_in = 12 V'],
-  ['R_1 = 4.7 kΩ'],
-  ['I = V_in / R_1'],
-  ['P = V_in * I'],
-  [''],
-  ['# Resistance of a copper wire'],
-  ['rho = 1.68e-8 Ω*m'],
-  ['L = 10 m'],
-  ['A = 1 mm^2'],
-  ['R = rho * L / A'],
-  [''],
-  ['# RC charging: a function, a range and a table'],
-  ['C_1 = 100 µF'],
-  ['tau = R_1 * C_1'],
-  ['V_C(t) = V_in * (1 - exp(-t / tau))'],
-  ['t = 0 s:0.5 s:2.5 s'],
-  ['table(t, V_C(t))'],
-  [''],
-  ['# Plot a formula over a range (point at it to read values)'],
-  ['plot V_C(t), V_in for t = 0 to 2.5 s'],
-  [''],
-  ['# Measured data (CSV) with a straight-line fit'],
-  ['meas = csv', EXAMPLE_MEASUREMENTS],
-  ['plot meas.V vs meas.I with fit'],
-  ['R_meas = slope(meas.I, meas.V)'],
-  [''],
-  ['# Constants have units'],
-  ['m = 2 kg'],
-  ['E = m * c^2'],
-  [''],
-  ['# Solve for an unknown (numerically)'],
-  ['solve V_C(t_x) = 10 V for t_x'],
-  [''],
-  ['# Mistakes show up on their line'],
-  ['V_in + I'],
-];
-
-interface Saved {
-  lines: string[];
-  /** Per line: show the substitution step. */
-  steps: boolean[];
-  /** Per line: CSV text of a "name = csv" line. */
-  data: (string | null)[];
-  settings: FormatSettings;
+type ThemePref = 'auto' | 'light' | 'dark';
+interface Prefs {
+  lang: Lang;
+  theme: ThemePref;
 }
 
-function load(): Saved {
+function readStorage(key: string): string | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const s = JSON.parse(raw) as Partial<Saved>;
-      if (Array.isArray(s.lines) && s.lines.every((l) => typeof l === 'string')) {
-        const lines = s.lines.length ? s.lines : [''];
-        const steps = lines.map((_, i) => !!s.steps?.[i]);
-        const data = lines.map((_, i) => (typeof s.data?.[i] === 'string' ? (s.data[i] as string) : null));
-        return { lines, steps, data, settings: { ...DEFAULT_SETTINGS, ...s.settings } };
-      }
-    }
+    return localStorage.getItem(key);
   } catch {
-    // ignore unreadable storage
+    return null; // storage blocked (private mode, settings): work without it
   }
-  return example(DEFAULT_SETTINGS);
 }
 
-function example(settings: FormatSettings): Saved {
-  return {
-    lines: EXAMPLE.map((e) => e[0]),
-    // Show the worked steps on the Ohm's law lines to start with.
-    steps: EXAMPLE.map((e) => e[0].startsWith('I =') || e[0].startsWith('R =')),
-    data: EXAMPLE.map((e) => e[1] ?? null),
-    settings: { ...settings },
-  };
+let saveWarned = false;
+function writeStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    if (!saveWarned) {
+      saveWarned = true;
+      toast(words().saveFailed);
+    }
+  }
 }
 
-const state = load();
-
-const notebookEl = document.getElementById('notebook')!;
-const sigfigsEl = document.getElementById('sigfigs') as HTMLSelectElement;
-const notationEl = document.getElementById('notation') as HTMLSelectElement;
-const resetEl = document.getElementById('reset') as HTMLButtonElement;
-const importEl = document.getElementById('import-csv') as HTMLButtonElement;
-const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-
-interface Row {
-  el: HTMLElement;
-  num: HTMLElement;
-  input: HTMLInputElement;
-  math: HTMLElement;
-  table: HTMLElement;
-  stepsBtn: HTMLButtonElement;
-  error: HTMLElement;
-  /** CSV editor, for "name = csv" lines. */
-  dataBox: HTMLDetailsElement;
-  dataSummary: HTMLElement;
-  dataText: HTMLTextAreaElement;
-  /** Plot area, for "plot ..." lines. */
-  plotBox: HTMLElement;
-  plotView: HTMLElement;
-  readout: HTMLElement;
-  plot?: PlotResult;
-  /** Last rendered content, to skip re-rendering unchanged lines. */
-  shownTex: string;
-  shownTable: string;
-  shownPlot: string;
+function loadPrefs(): Prefs {
+  let saved: Partial<Prefs> = {};
+  try {
+    saved = JSON.parse(readStorage(PREFS_KEY) ?? '{}') as Partial<Prefs>;
+  } catch {
+    // ignore
+  }
+  const theme: ThemePref = saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'auto';
+  return { lang: initialLang(saved.lang ?? null, navigator.languages ?? [navigator.language]), theme };
 }
 
-let rows: Row[] = [];
-let lastResults: LineResult[] = [];
+/** The notebook kept in this browser, in the file format (or the older Stage 1–3 shape). */
+function loadDoc(lang: Lang): NotebookDoc {
+  const raw = readStorage(DOC_KEY);
+  if (raw) {
+    try {
+      const v = JSON.parse(raw) as Record<string, unknown>;
+      if (v.format) return fromJson(v);
+      if (Array.isArray(v.lines)) {
+        // Saved before notebooks had a file format.
+        const lines = (v.lines as unknown[]).map(String);
+        const d = fromJson({ format: 'tefitzco-calc', version: 1, settings: v.settings, lines });
+        d.steps = d.lines.map((_, i) => !!(v.steps as unknown[] | undefined)?.[i]);
+        d.data = d.lines.map((_, i) => {
+          const c = (v.data as unknown[] | undefined)?.[i];
+          return typeof c === 'string' ? c : null;
+        });
+        return d;
+      }
+    } catch {
+      // unreadable: start with the example
+    }
+  }
+  return exampleDoc('tour', lang);
+}
+
+const prefs = loadPrefs();
+let doc: NotebookDoc = loadDoc(prefs.lang);
+
+function words(): Words {
+  return WORDS[prefs.lang];
+}
 
 function save(): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // storage full or blocked: keep working without saving
-  }
+  writeStorage(DOC_KEY, JSON.stringify(toJson(doc)));
 }
+
+function savePrefs(): void {
+  writeStorage(PREFS_KEY, JSON.stringify(prefs));
+}
+
+// ---- elements -----------------------------------------------------------------------
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const notebookEl = $('notebook');
+const sigfigsEl = $<HTMLSelectElement>('sigfigs');
+const notationEl = $<HTMLSelectElement>('notation');
+const themeEl = $<HTMLSelectElement>('theme');
+const langEl = $<HTMLSelectElement>('lang');
+const examplesEl = $<HTMLSelectElement>('examples');
+const titleEl = $<HTMLInputElement>('doc-title');
+const authorEl = $<HTMLInputElement>('doc-author');
+const dateEl = $<HTMLInputElement>('doc-date');
+const toastEl = $('toast');
+const announceEl = $('announce');
+const shareDialog = $<HTMLDialogElement>('share-dialog');
+const shortcutsDialog = $<HTMLDialogElement>('shortcuts-dialog');
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -149,6 +115,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   if (text) e.textContent = text;
   return e;
 }
+
+// ---- small helpers ------------------------------------------------------------------
 
 /** Let the person save a file made in the page (nothing is uploaded anywhere). */
 function download(blob: Blob, name: string): void {
@@ -163,10 +131,10 @@ function download(blob: Blob, name: string): void {
 }
 
 /** Read a text file the person picked. */
-function pickTextFile(onText: (text: string, fileName: string) => void): void {
+function pickTextFile(accept: string, onText: (text: string, fileName: string) => void): void {
   const input = el('input');
   input.type = 'file';
-  input.accept = '.csv,.tsv,.txt,text/csv,text/plain';
+  input.accept = accept;
   input.addEventListener('change', () => {
     const file = input.files?.[0];
     if (file) void file.text().then((t) => onText(t, file.name));
@@ -174,9 +142,91 @@ function pickTextFile(onText: (text: string, fileName: string) => void): void {
   input.click();
 }
 
+let toastTimer = 0;
+/** A short message at the bottom of the screen, optionally with one action button. */
+function toast(message: string, action?: { label: string; run: () => void }): void {
+  toastEl.replaceChildren(el('span', '', message));
+  if (action) {
+    const b = el('button', 'small-btn', action.label);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      toastEl.hidden = true;
+      action.run();
+    });
+    toastEl.append(b);
+  }
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toastEl.hidden = true), action ? 10000 : 4000);
+}
+
+function docErrorText(e: unknown): string {
+  if (e instanceof DocError) return fill(words().doc[e.code], e.params);
+  return words().doc.notNotebook;
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(prefs.lang === 'ro' ? 'ro-RO' : 'en-GB', { dateStyle: 'long' }).format(d);
+}
+
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+// ---- theme ---------------------------------------------------------------------------
+
+let printing = false;
+
+function isDark(): boolean {
+  return prefs.theme === 'dark' || (prefs.theme === 'auto' && darkQuery.matches);
+}
+
+function plotTheme(): PlotTheme {
+  return printing || !isDark() ? LIGHT : DARK;
+}
+
+function applyTheme(): void {
+  const root = document.documentElement;
+  if (prefs.theme === 'auto') delete root.dataset.theme;
+  else root.dataset.theme = prefs.theme;
+  themeEl.value = prefs.theme;
+  redrawPlots();
+}
+
+// ---- rows ----------------------------------------------------------------------------
+
+interface Row {
+  el: HTMLElement;
+  num: HTMLElement;
+  input: HTMLInputElement;
+  math: HTMLElement;
+  table: HTMLElement;
+  stepsBtn: HTMLButtonElement;
+  error: HTMLElement;
+  dataBox: HTMLDetailsElement;
+  dataSummary: HTMLElement;
+  dataText: HTMLTextAreaElement;
+  dataOpen: HTMLButtonElement;
+  dataHelp: HTMLElement;
+  plot: PlotView;
+  shownTex: string;
+  shownTable: string;
+}
+
+let rows: Row[] = [];
+let lastResults: LineResult[] = [];
+let rowIds = 0;
+
 function makeRow(): Row {
+  const id = ++rowIds;
   const rowEl = el('div', 'line');
   const num = el('span', 'num');
+  num.setAttribute('aria-hidden', 'true');
   const input = el('input', 'src');
   input.type = 'text';
   input.spellcheck = false;
@@ -185,87 +235,84 @@ function makeRow(): Row {
   const math = el('div', 'math');
   const table = el('div', 'table-wrap');
   out.append(math, table);
-  const stepsBtn = el('button', 'steps', 'Steps');
+  const stepsBtn = el('button', 'steps');
   stepsBtn.type = 'button';
-  stepsBtn.title = 'Show the formula with the values substituted';
   const error = el('div', 'error');
-  error.setAttribute('role', 'alert');
+  error.id = `err-${id}`;
+  input.setAttribute('aria-describedby', error.id);
 
-  // CSV editor
   const dataBox = el('details', 'data-box');
   const dataSummary = el('summary');
   const dataText = el('textarea', 'data-text');
   dataText.spellcheck = false;
   dataText.rows = 6;
-  dataText.placeholder = 'Paste CSV here, for example:\nI [mA],V [V]\n0,0\n1,4.7';
-  const openBtn = el('button', 'small-btn', 'Open CSV file…');
-  openBtn.type = 'button';
-  const dataHelp = el('span', 'data-help', 'First row: column names, with units in brackets, like I [mA]. Separators: comma, semicolon or tab.');
+  const dataOpen = el('button', 'small-btn');
+  dataOpen.type = 'button';
+  const dataHelp = el('span', 'data-help');
   const dataBar = el('div', 'data-bar');
-  dataBar.append(openBtn, dataHelp);
+  dataBar.append(dataOpen, dataHelp);
   dataBox.append(dataSummary, dataText, dataBar);
 
-  // Plot
-  const plotBox = el('div', 'plot-box');
-  const plotBar = el('div', 'plot-bar');
-  const svgBtn = el('button', 'small-btn', 'Export SVG');
-  const pngBtn = el('button', 'small-btn', 'Export PNG');
-  svgBtn.type = pngBtn.type = 'button';
-  plotBar.append(svgBtn, pngBtn);
-  const plotView = el('div', 'plot-view');
-  plotView.tabIndex = 0;
-  const readout = el('div', 'readout');
-  readout.setAttribute('aria-live', 'polite');
-  plotBox.append(plotView, readout, plotBar);
+  const row = { el: rowEl, num, input, math, table, stepsBtn, error, dataBox, dataSummary, dataText, dataOpen, dataHelp, shownTex: '', shownTable: '' } as Omit<Row, 'plot'> as Row;
+  row.plot = createPlotView({
+    settings: () => doc.settings,
+    theme: plotTheme,
+    words,
+    lineNumber: () => rows.indexOf(row) + 1,
+    printSize: () => (printing ? { width: 680, height: 330 } : undefined),
+    download,
+  });
+  rowEl.append(num, input, out, stepsBtn, error, dataBox, row.plot.box);
 
-  rowEl.append(num, input, out, stepsBtn, error, dataBox, plotBox);
-
-  const row: Row = {
-    el: rowEl, num, input, math, table, stepsBtn, error, dataBox, dataSummary, dataText, plotBox, plotView, readout,
-    shownTex: '', shownTable: '', shownPlot: '',
-  };
   input.addEventListener('input', () => {
-    state.lines[rows.indexOf(row)] = input.value;
+    doc.lines[rows.indexOf(row)] = input.value;
     recalc();
   });
   input.addEventListener('keydown', (e) => onKey(e, row));
-  stepsBtn.addEventListener('click', () => {
-    const i = rows.indexOf(row);
-    state.steps[i] = !state.steps[i];
-    recalc();
-  });
+  stepsBtn.addEventListener('click', () => toggleSteps(rows.indexOf(row)));
   dataText.addEventListener('input', () => {
-    state.data[rows.indexOf(row)] = dataText.value;
+    doc.data[rows.indexOf(row)] = dataText.value;
     recalc();
   });
-  openBtn.addEventListener('click', () =>
-    pickTextFile((text) => {
-      state.data[rows.indexOf(row)] = text;
+  dataOpen.addEventListener('click', () =>
+    pickTextFile('.csv,.tsv,.txt,text/csv,text/plain', (text) => {
+      doc.data[rows.indexOf(row)] = text;
       dataText.value = text;
       recalc();
     }),
   );
-  svgBtn.addEventListener('click', () => exportPlot(row, 'svg'));
-  pngBtn.addEventListener('click', () => exportPlot(row, 'png'));
-  setupCursor(row);
+  labelRow(row);
   return row;
 }
 
-/** Make the DOM rows match state.lines (inputs are reused to keep focus). */
+/** Texts and labels of a row that depend on the language or the line number. */
+function labelRow(row: Row): void {
+  const w = words();
+  const n = rows.indexOf(row) + 1;
+  row.input.setAttribute('aria-label', fill(w.lineLabel, { n }));
+  row.stepsBtn.textContent = w.steps;
+  row.stepsBtn.title = w.stepsTitle;
+  row.dataText.placeholder = w.csvPlaceholder;
+  row.dataText.setAttribute('aria-label', fill(w.csvFor, { n }));
+  row.dataOpen.textContent = w.csvOpen;
+  row.dataHelp.textContent = w.csvHelp;
+  row.plot.relabel();
+}
+
+/** Make the DOM rows match the notebook lines (inputs are reused to keep focus). */
 function syncRows(): void {
-  while (rows.length < state.lines.length) {
+  while (rows.length < doc.lines.length) {
     const r = makeRow();
     rows.push(r);
     notebookEl.append(r.el);
   }
-  while (rows.length > state.lines.length) rows.pop()!.el.remove();
+  while (rows.length > doc.lines.length) rows.pop()!.el.remove();
   rows.forEach((r, i) => {
-    if (r.input.value !== state.lines[i]) r.input.value = state.lines[i];
-    const csv = state.data[i] ?? '';
+    if (r.input.value !== doc.lines[i]) r.input.value = doc.lines[i];
+    const csv = doc.data[i] ?? '';
     if (r.dataText.value !== csv) r.dataText.value = csv;
     r.num.textContent = String(i + 1);
-    r.input.setAttribute('aria-label', `Line ${i + 1}`);
-    r.dataText.setAttribute('aria-label', `CSV data for line ${i + 1}`);
+    labelRow(r);
   });
 }
 
@@ -274,169 +321,24 @@ function renderTex(target: HTMLElement, tex: string): void {
   katex.render(`\\displaystyle ${tex}`, target, { throwOnError: false, output: 'htmlAndMathml' });
 }
 
-// ---- plots --------------------------------------------------------------------
-
-function theme(): PlotTheme {
-  return darkQuery.matches ? DARK : LIGHT;
-}
-
-function plotSize(row: Row): { width: number; height: number } {
-  const width = Math.max(300, Math.min(880, Math.floor(row.plotBox.clientWidth || notebookEl.clientWidth - 80)));
-  return { width, height: width < 520 ? 280 : 360 };
-}
-
-function drawPlot(row: Row, plot: PlotResult | undefined): void {
-  row.plot = plot;
-  if (!plot) {
-    if (row.shownPlot) {
-      row.plotView.replaceChildren();
-      row.readout.textContent = '';
-      row.shownPlot = '';
-    }
-    return;
-  }
-  const size = plotSize(row);
-  const key = JSON.stringify([plot, size, darkQuery.matches]);
-  if (key === row.shownPlot) return;
-  const i = rows.indexOf(row);
-  row.plotView.innerHTML = plotSvg(plot, { ...size, theme: theme(), id: `plot${i + 1}` });
-  row.shownPlot = key;
-  row.readout.textContent = 'Move the pointer over the plot (or focus it and use ← →) to read values.';
-}
-
-function fileBase(row: Row): string {
-  return `tefitzco-plot-line-${rows.indexOf(row) + 1}`;
-}
-
-function exportPlot(row: Row, kind: 'svg' | 'png'): void {
-  if (!row.plot) return;
-  // Exports always use the light theme on white: they usually end up in a report.
-  const width = 720;
-  const height = 420;
-  const svg = plotSvg(row.plot, { width, height, theme: LIGHT, id: 'plot' });
-  if (kind === 'svg') {
-    download(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${svg}`], { type: 'image/svg+xml' }), `${fileBase(row)}.svg`);
-    return;
-  }
-  const img = new Image();
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-  img.onload = () => {
-    const scale = 2; // sharp on high-density screens and in print
-    const canvas = el('canvas');
-    canvas.width = img.width * scale;
-    canvas.height = img.height * scale;
-    const ctx = canvas.getContext('2d')!;
-    ctx.scale(scale, scale);
-    ctx.drawImage(img, 0, 0);
-    URL.revokeObjectURL(url);
-    canvas.toBlob((b) => b && download(b, `${fileBase(row)}.png`), 'image/png');
-  };
-  img.src = url;
-}
-
-/** Value of a line series at x, by straight-line interpolation (NaN in a gap). */
-function interpolate(xs: number[], ys: number[], x: number): number {
-  for (let k = 0; k < xs.length - 1; k++) {
-    if (x >= xs[k] && x <= xs[k + 1]) {
-      const span = xs[k + 1] - xs[k];
-      return span === 0 ? ys[k] : ys[k] + ((ys[k + 1] - ys[k]) * (x - xs[k])) / span;
-    }
-  }
-  return NaN;
-}
-
-function setupCursor(row: Row): void {
-  const NS = 'http://www.w3.org/2000/svg';
-  let cursorX: number | undefined;
-
-  const clear = () => {
-    row.plotView.querySelector('.cursor')?.remove();
-  };
-
-  const showAt = (x: number) => {
-    const plot = row.plot;
-    const svg = row.plotView.querySelector('svg');
-    if (!plot || !svg) return;
-    const size = plotSize(row);
-    const L = layout(plot, size.width, size.height);
-    x = Math.min(plot.x.max, Math.max(plot.x.min, x));
-    cursorX = x;
-    clear();
-    const g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'cursor');
-    const t = theme();
-    const px = L.sx(x);
-    let html = `<path d="M${px} ${L.top}V${L.bottom}" stroke="${t.muted}" stroke-width="1" stroke-dasharray="3 3"/>`;
-    const parts: string[] = [];
-    const s = state.settings;
-    plot.series.forEach((ser, i) => {
-      const color = t.series[i % t.series.length];
-      if (ser.style === 'line') {
-        const y = interpolate(ser.x, ser.y, x);
-        if (Number.isFinite(y) && y >= plot.y.min && y <= plot.y.max) {
-          html += `<circle cx="${px}" cy="${L.sy(y)}" r="4" fill="${color}" stroke="${t.surface}" stroke-width="2"/>`;
-        }
-        parts.push(`${ser.label} = ${axisValueText(plot.y, y, s)}`);
-      } else {
-        // Data: the nearest point in x.
-        let best = -1;
-        ser.x.forEach((v, k) => {
-          if (Number.isFinite(v) && Number.isFinite(ser.y[k]) && (best < 0 || Math.abs(v - x) < Math.abs(ser.x[best] - x))) best = k;
-        });
-        if (best < 0) return;
-        const bx = L.sx(ser.x[best]);
-        const by = L.sy(ser.y[best]);
-        html += `<circle cx="${bx}" cy="${by}" r="8" fill="none" stroke="${color}" stroke-width="2"/>`;
-        html += marker(i, bx, by, color, t.surface);
-        parts.push(`${ser.label} = ${axisValueText(plot.y, ser.y[best], s)} at ${plot.x.label} = ${axisValueText(plot.x, ser.x[best], s)}`);
-      }
-    });
-    g.innerHTML = html;
-    svg.append(g);
-    const allPoints = plot.series.every((p) => p.style === 'points');
-    const lead = allPoints ? '' : `${plot.x.label} = ${axisValueText(plot.x, x, s)}  ·  `;
-    row.readout.textContent = lead + parts.join('  ·  ');
-  };
-
-  row.plotView.addEventListener('pointermove', (e) => {
-    const plot = row.plot;
-    const svg = row.plotView.querySelector('svg');
-    if (!plot || !svg) return;
-    const rect = svg.getBoundingClientRect();
-    const size = plotSize(row);
-    const L = layout(plot, size.width, size.height);
-    const px = ((e.clientX - rect.left) * size.width) / rect.width;
-    const py = ((e.clientY - rect.top) * L.height) / rect.height;
-    if (px < L.left || px > L.right || py < L.top || py > L.bottom) return;
-    showAt(L.ix(px));
-  });
-  row.plotView.addEventListener('pointerleave', clear);
-  row.plotView.addEventListener('blur', clear);
-  row.plotView.addEventListener('keydown', (e) => {
-    const plot = row.plot;
-    if (!plot || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
-    e.preventDefault();
-    const step = (plot.x.max - plot.x.min) / (e.shiftKey ? 10 : 100);
-    const start = cursorX ?? (plot.x.min + plot.x.max) / 2;
-    showAt(start + (e.key === 'ArrowRight' ? step : -step));
-  });
-}
-
-// ---- showing results ------------------------------------------------------------
-
 function show(row: Row, res: LineResult, steps: boolean, csv: string): void {
+  const w = words();
   row.el.dataset.kind = res.kind;
   row.el.classList.toggle('has-error', !!res.error);
+  row.input.setAttribute('aria-invalid', String(!!res.error));
   const tex = (steps && res.texSteps) || res.tex || '';
-  if (tex !== row.shownTex) {
-    if (tex) renderTex(row.math, tex);
+  // A note's text also goes in the output cell: hidden on screen, it is what a printout shows.
+  const key = res.kind === 'note' ? `note:${res.note ?? ''}` : tex;
+  if (key !== row.shownTex) {
+    if (res.kind === 'note') row.math.textContent = res.note ?? '';
+    else if (tex) renderTex(row.math, tex);
     else row.math.textContent = '';
-    row.shownTex = tex;
+    row.shownTex = key;
   }
   // Hovering shows the result as plain text (KaTeX's MathML covers screen readers).
   row.math.title = res.display ?? '';
 
-  const tableKey = res.table ? JSON.stringify(res.table) : '';
+  const tableKey = res.table ? JSON.stringify([res.table, prefs.lang]) : '';
   if (tableKey !== row.shownTable) {
     row.table.replaceChildren();
     if (res.table) {
@@ -454,7 +356,7 @@ function show(row: Row, res: LineResult, steps: boolean, csv: string): void {
         if (r.length === 1 && r[0] === '⋮' && res.table.headers.length > 1) {
           const td = tr.insertCell();
           td.colSpan = res.table.headers.length;
-          td.textContent = `⋮  ${res.table.hidden} more rows`;
+          td.textContent = `⋮  ${fill(w.moreRows, { n: res.table.hidden ?? 0 })}`;
           td.className = 'more';
         } else for (const c of r) tr.insertCell().textContent = c;
       }
@@ -463,37 +365,171 @@ function show(row: Row, res: LineResult, steps: boolean, csv: string): void {
     row.shownTable = tableKey;
   }
 
-  // CSV editor: open while there is no data yet.
   const isData = res.kind === 'data';
   row.dataBox.hidden = !isData;
   if (isData) {
-    const rowsCount = res.display ? res.display.split(';')[0] : 'no data yet';
-    row.dataSummary.textContent = `CSV data (${rowsCount})`;
+    const n = /^(\d+) row/.exec(res.display ?? '')?.[1];
+    row.dataSummary.textContent = fill(w.csvSummary, { rows: n ? fill(w.csvRows, { n }) : w.csvNoData });
     if (!csv.trim()) row.dataBox.open = true;
   }
 
-  row.plotBox.hidden = !res.plot;
-  drawPlot(row, res.plot);
+  row.plot.show(res.plot);
 
   row.stepsBtn.hidden = !res.texSteps;
   row.stepsBtn.setAttribute('aria-pressed', String(steps && !!res.texSteps));
   row.error.textContent = res.error ?? '';
 }
 
+let lastAnnounced = '';
 function recalc(): void {
-  lastResults = evaluateNotebook(state.lines, state.settings, state.data);
-  lastResults.forEach((res, i) => show(rows[i], res, state.steps[i], state.data[i] ?? ''));
+  lastResults = evaluateNotebook(doc.lines, doc.settings, doc.data);
+  lastResults.forEach((res, i) => show(rows[i], res, doc.steps[i], doc.data[i] ?? ''));
+  // Tell screen readers about an error on the line being edited, once.
+  const focused = rows.findIndex((r) => r.input === document.activeElement);
+  const msg = focused >= 0 ? (lastResults[focused].error ?? '') : '';
+  if (msg !== lastAnnounced) {
+    announceEl.textContent = msg;
+    lastAnnounced = msg;
+  }
   save();
 }
 
-/** Redraw plots at a new width or theme. */
 function redrawPlots(): void {
-  rows.forEach((r, i) => {
-    if (lastResults[i]?.plot) drawPlot(r, lastResults[i].plot);
+  rows.forEach((r) => r.plot.redraw());
+}
+
+// ---- the notebook as a whole -------------------------------------------------------------
+
+function renderDocHead(): void {
+  titleEl.value = doc.title;
+  authorEl.value = doc.author;
+  dateEl.value = doc.date;
+  sigfigsEl.value = String(doc.settings.sigFigs);
+  if (!sigfigsEl.value) {
+    sigfigsEl.append(new Option(String(doc.settings.sigFigs)));
+    sigfigsEl.value = String(doc.settings.sigFigs);
+  }
+  notationEl.value = doc.settings.notation;
+  document.title = doc.title ? `${doc.title} · Tefitzco Calc` : 'Tefitzco Calc';
+}
+
+function cloneDoc(d: NotebookDoc): NotebookDoc {
+  return fromJson(JSON.parse(JSON.stringify(toJson(d))));
+}
+
+/** Replace the whole notebook, with a way back. */
+function replaceDoc(next: NotebookDoc, message: string): void {
+  const previous = cloneDoc(doc);
+  doc = next;
+  renderDocHead();
+  syncRows();
+  recalc();
+  toast(message, {
+    label: words().undo,
+    run: () => {
+      doc = previous;
+      renderDocHead();
+      syncRows();
+      recalc();
+    },
   });
 }
 
-// ---- editing ----------------------------------------------------------------------
+function saveFile(): void {
+  download(new Blob([serialize(doc)], { type: 'application/json' }), fileName(doc));
+}
+
+function openFile(): void {
+  pickTextFile('.json,application/json', (text, name) => {
+    try {
+      replaceDoc(parse(text), fill(words().openedFile, { name }));
+    } catch (e) {
+      toast(docErrorText(e));
+    }
+  });
+}
+
+async function share(): Promise<void> {
+  const w = words();
+  try {
+    const url = `${location.origin}${location.pathname}${await toHash(doc)}`;
+    const urlEl = $<HTMLTextAreaElement>('share-url');
+    urlEl.value = url;
+    const long = $('share-long');
+    long.hidden = url.length <= 2000;
+    long.textContent = fill(w.shareLong, { n: url.length });
+    shareDialog.showModal();
+    urlEl.select();
+  } catch {
+    toast(w.shareFailed);
+  }
+}
+
+async function copyShareLink(): Promise<void> {
+  const urlEl = $<HTMLTextAreaElement>('share-url');
+  try {
+    await navigator.clipboard.writeText(urlEl.value);
+  } catch {
+    urlEl.select();
+    document.execCommand('copy');
+  }
+  toast(words().shareCopied);
+}
+
+async function openFromHash(): Promise<void> {
+  if (!hasNotebook(location.hash)) return;
+  try {
+    const shared = await fromHash(location.hash);
+    replaceDoc(shared, words().openedLink);
+  } catch (e) {
+    toast(docErrorText(e));
+  }
+  // The notebook now lives in this browser; a reload should not open the link again.
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+function exportMarkdown(): void {
+  const w = words();
+  const text = toMarkdown(doc, lastResults, {
+    plotSvg: (p) => plotSvg(p, { width: 720, height: 420, theme: LIGHT, id: 'plot' }),
+    words: { error: w.error, line: w.line, plotOf: w.plotOf },
+    formatDate,
+  });
+  download(new Blob([text], { type: 'text/markdown' }), fileName(doc, '.md'));
+}
+
+function preparePrint(): void {
+  printing = true;
+  $('print-title').textContent = doc.title;
+  $('print-byline').textContent = [doc.author, doc.date ? formatDate(doc.date) : ''].filter(Boolean).join(' · ');
+  document.body.classList.toggle('print-untitled', !doc.title);
+  redrawPlots();
+}
+
+function importCsv(): void {
+  pickTextFile('.csv,.tsv,.txt,text/csv,text/plain', (text, file) => {
+    const taken = new Set(doc.lines.map((l) => /^\s*([^\s=]+)\s*=/.exec(l)?.[1]));
+    // "Cooling run 2.csv" -> coolingRun2 (an underscore would show as a subscript).
+    const parts = file.replace(/\.[^.]*$/, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+    const camel = parts.map((p, k) => (k ? p[0].toUpperCase() + p.slice(1) : p[0].toLowerCase() + p.slice(1))).join('');
+    const stem = camel.replace(/^[^A-Za-z]+/, '') || 'data';
+    let name = stem.slice(0, 20);
+    for (let k = 2; taken.has(name); k++) name = `${stem.slice(0, 18)}${k}`;
+    const focused = rows.findIndex((r) => r.el.contains(document.activeElement));
+    const at = focused >= 0 ? focused + 1 : doc.lines.length;
+    const lines = [`${name} = csv`];
+    const result = evaluateNotebook([lines[0]], doc.settings, [text])[0];
+    const cols = result.display?.match(/columns (.*)$/)?.[1].split(', ') ?? [];
+    if (!result.error && cols.length >= 2) lines.push(`plot ${cols[1]} vs ${cols[0]}`);
+    insertLines(at, lines, [text]);
+    syncRows();
+    recalc();
+    focusRow(at);
+    toast(fill(words().csvImported, { name }));
+  });
+}
+
+// ---- editing -------------------------------------------------------------------------------
 
 function focusRow(i: number, caret?: number): void {
   const r = rows[Math.max(0, Math.min(rows.length - 1, i))];
@@ -503,16 +539,60 @@ function focusRow(i: number, caret?: number): void {
 }
 
 /** Insert lines (with their data) before index `at`. */
-function insertLines(at: number, lines: string[], data: (string | null)[] = []): void {
-  state.lines.splice(at, 0, ...lines);
-  state.steps.splice(at, 0, ...lines.map(() => false));
-  state.data.splice(at, 0, ...lines.map((_, k) => data[k] ?? null));
+function insertLines(at: number, lines: string[], data: (string | null)[] = [], steps: boolean[] = []): void {
+  doc.lines.splice(at, 0, ...lines);
+  doc.steps.splice(at, 0, ...lines.map((_, k) => steps[k] ?? false));
+  doc.data.splice(at, 0, ...lines.map((_, k) => data[k] ?? null));
+}
+
+function removeLine(i: number): void {
+  doc.lines.splice(i, 1);
+  doc.steps.splice(i, 1);
+  doc.data.splice(i, 1);
+  if (!doc.lines.length) insertLines(0, ['']);
+}
+
+function moveLine(i: number, to: number): void {
+  for (const arr of [doc.lines, doc.steps, doc.data] as unknown[][]) {
+    const [item] = arr.splice(i, 1);
+    arr.splice(to, 0, item);
+  }
+}
+
+function toggleSteps(i: number): void {
+  doc.steps[i] = !doc.steps[i];
+  recalc();
 }
 
 function onKey(e: KeyboardEvent, row: Row): void {
   const i = rows.indexOf(row);
   const input = row.input;
-  if (e.key === 'Enter') {
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  const caret = input.selectionStart ?? 0;
+  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    const to = e.key === 'ArrowUp' ? i - 1 : i + 1;
+    if (to < 0 || to >= doc.lines.length) return;
+    moveLine(i, to);
+    syncRows();
+    recalc();
+    focusRow(to, caret);
+  } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    insertLines(i + 1, [doc.lines[i]], [doc.data[i]], [doc.steps[i]]);
+    syncRows();
+    recalc();
+    focusRow(i + 1, caret);
+  } else if (mod && e.shiftKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    removeLine(i);
+    syncRows();
+    recalc();
+    focusRow(Math.min(i, doc.lines.length - 1), 0);
+  } else if (mod && e.key === '.') {
+    e.preventDefault();
+    toggleSteps(i);
+  } else if (e.key === 'Enter' && !mod && !e.altKey) {
     e.preventDefault();
     const at = input.selectionStart ?? input.value.length;
     if (at === 0 && input.value) {
@@ -523,78 +603,183 @@ function onKey(e: KeyboardEvent, row: Row): void {
       focusRow(i + 1, 0);
       return;
     }
-    const before = input.value.slice(0, at);
-    const after = input.value.slice(at);
-    state.lines[i] = before;
-    insertLines(i + 1, [after]);
+    doc.lines[i] = input.value.slice(0, at);
+    insertLines(i + 1, [input.value.slice(at)]);
     syncRows();
     recalc();
     focusRow(i + 1, 0);
   } else if (e.key === 'Backspace' && input.selectionStart === 0 && input.selectionEnd === 0 && i > 0) {
     e.preventDefault();
-    const prevLen = state.lines[i - 1].length;
-    state.lines.splice(i - 1, 2, state.lines[i - 1] + state.lines[i]);
-    const data = state.data[i - 1] ?? state.data[i];
-    state.steps.splice(i, 1);
-    state.data.splice(i - 1, 2, data);
+    const prevLen = doc.lines[i - 1].length;
+    doc.lines.splice(i - 1, 2, doc.lines[i - 1] + doc.lines[i]);
+    const data = doc.data[i - 1] ?? doc.data[i];
+    doc.steps.splice(i, 1);
+    doc.data.splice(i - 1, 2, data);
     syncRows();
     recalc();
     focusRow(i - 1, prevLen);
-  } else if (e.key === 'ArrowUp' && i > 0) {
+  } else if (e.key === 'ArrowUp' && !e.altKey && i > 0) {
     e.preventDefault();
-    focusRow(i - 1, Math.min(input.selectionStart ?? 0, state.lines[i - 1].length));
-  } else if (e.key === 'ArrowDown' && i < rows.length - 1) {
+    focusRow(i - 1, Math.min(caret, doc.lines[i - 1].length));
+  } else if (e.key === 'ArrowDown' && !e.altKey && i < rows.length - 1) {
     e.preventDefault();
-    focusRow(i + 1, Math.min(input.selectionStart ?? 0, state.lines[i + 1].length));
+    focusRow(i + 1, Math.min(caret, doc.lines[i + 1].length));
   }
 }
 
-/** Import a CSV file as a new table, with a plot of its second column against its first. */
-function importCsv(): void {
-  pickTextFile((text, fileName) => {
-    const taken = new Set(state.lines.map((l) => /^\s*([^\s=]+)\s*=/.exec(l)?.[1]));
-    // "Cooling run 2.csv" -> coolingRun2 (an underscore would show as a subscript).
-    const words = fileName.replace(/\.[^.]*$/, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
-    const camel = words.map((w, k) => (k ? w[0].toUpperCase() + w.slice(1) : w[0].toLowerCase() + w.slice(1))).join('');
-    const stem = camel.replace(/^[^A-Za-z]+/, '') || 'data';
-    let name = stem.slice(0, 20);
-    for (let k = 2; taken.has(name); k++) name = `${stem.slice(0, 18)}${k}`;
-    const focused = rows.findIndex((r) => r.el.contains(document.activeElement));
-    const at = focused >= 0 ? focused + 1 : state.lines.length;
-    const lines = [`${name} = csv`];
-    const result = evaluateNotebook([lines[0]], state.settings, [text])[0];
-    const cols = result.display?.match(/columns (.*)$/)?.[1].split(', ') ?? [];
-    if (!result.error && cols.length >= 2) lines.push(`plot ${cols[1]} vs ${cols[0]}`);
-    insertLines(at, lines, [text]);
-    syncRows();
-    recalc();
-    focusRow(at);
+// ---- language ------------------------------------------------------------------------------
+
+function applyLanguage(): void {
+  const w = words() as unknown as Record<string, unknown>;
+  document.documentElement.lang = prefs.lang;
+  langEl.value = prefs.lang;
+  const text = (key: string | undefined) => (key && typeof w[key] === 'string' ? (w[key] as string) : undefined);
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((e) => {
+    const t = text(e.dataset.i18n);
+    if (t !== undefined) e.textContent = t;
+  });
+  document.querySelectorAll<HTMLInputElement>('[data-i18n-placeholder]').forEach((e) => {
+    const t = text(e.dataset.i18nPlaceholder);
+    if (t !== undefined) e.placeholder = t;
+  });
+  document.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((e) => {
+    const t = text(e.dataset.i18nTitle);
+    if (t !== undefined) e.title = t;
+  });
+  document.querySelectorAll<HTMLElement>('[data-i18n-label]').forEach((e) => {
+    const t = text(e.dataset.i18nLabel);
+    if (t !== undefined) e.setAttribute('aria-label', t);
+  });
+  const ws = words();
+  $('help-items').innerHTML = ws.helpItems.map((h) => `<li>${h}</li>`).join('');
+  const table = $('shortcuts-table');
+  table.replaceChildren();
+  for (const [keys, what] of ws.shortcutKeys) {
+    const tr = (table as HTMLTableElement).insertRow();
+    const k = tr.insertCell();
+    k.append(el('kbd', '', isMac ? keys.replace(/Ctrl/g, '⌘') : keys));
+    tr.insertCell().textContent = what;
+  }
+  examplesEl.replaceChildren(new Option(ws.examplesPick, ''), ...EXAMPLES.map((ex) => new Option(exampleTitle(ex, prefs.lang), ex.id)));
+  rows.forEach(labelRow);
+  if (lastResults.length) recalc();
+}
+
+// ---- wiring --------------------------------------------------------------------------------
+
+function closeMenus(): void {
+  document.querySelectorAll<HTMLDetailsElement>('details.menu[open]').forEach((d) => (d.open = false));
+}
+
+const commands: Record<string, () => void> = {
+  'cmd-new': () => replaceDoc({ ...emptyDoc(), date: today(), settings: { ...DEFAULT_SETTINGS } }, words().replaced),
+  'cmd-open': openFile,
+  'cmd-save': saveFile,
+  'cmd-share': () => void share(),
+  'cmd-print': () => window.print(),
+  'cmd-markdown': exportMarkdown,
+  'cmd-import': importCsv,
+  'cmd-shortcuts': () => shortcutsDialog.showModal(),
+};
+for (const [id, run] of Object.entries(commands)) {
+  $(id).addEventListener('click', () => {
+    closeMenus();
+    run();
   });
 }
 
-sigfigsEl.value = String(state.settings.sigFigs);
-notationEl.value = state.settings.notation;
+// Menus close when you click elsewhere or press Escape.
+document.addEventListener('click', (e) => {
+  document.querySelectorAll<HTMLDetailsElement>('details.menu[open]').forEach((d) => {
+    if (!d.contains(e.target as Node)) d.open = false;
+  });
+});
+document.addEventListener('keydown', (e) => {
+  const open = document.querySelector<HTMLDetailsElement>('details.menu[open]');
+  if (e.key === 'Escape' && open) {
+    open.open = false;
+    open.querySelector('summary')?.focus();
+  }
+});
+
+$('share-copy').addEventListener('click', () => void copyShareLink());
+document.querySelectorAll<HTMLButtonElement>('dialog [data-close]').forEach((b) =>
+  b.addEventListener('click', () => b.closest('dialog')?.close()),
+);
+
+examplesEl.addEventListener('change', () => {
+  const id = examplesEl.value;
+  examplesEl.value = '';
+  if (!id) return;
+  const ex = exampleDoc(id, prefs.lang);
+  replaceDoc(ex, words().replaced);
+});
+
+titleEl.addEventListener('input', () => {
+  doc.title = titleEl.value;
+  document.title = doc.title ? `${doc.title} · Tefitzco Calc` : 'Tefitzco Calc';
+  save();
+});
+authorEl.addEventListener('input', () => {
+  doc.author = authorEl.value;
+  save();
+});
+dateEl.addEventListener('change', () => {
+  doc.date = /^\d{4}-\d{2}-\d{2}$/.test(dateEl.value) ? dateEl.value : '';
+  save();
+});
 sigfigsEl.addEventListener('change', () => {
-  state.settings.sigFigs = Number(sigfigsEl.value);
+  doc.settings.sigFigs = Number(sigfigsEl.value);
   recalc();
 });
 notationEl.addEventListener('change', () => {
-  state.settings.notation = notationEl.value as Notation;
+  doc.settings.notation = notationEl.value as Notation;
   recalc();
 });
-resetEl.addEventListener('click', () => {
-  if (!confirm('Replace the current notebook with the example?')) return;
-  Object.assign(state, example(state.settings));
-  syncRows();
-  recalc();
+themeEl.addEventListener('change', () => {
+  prefs.theme = themeEl.value as ThemePref;
+  savePrefs();
+  applyTheme();
 });
-importEl.addEventListener('click', importCsv);
-darkQuery.addEventListener('change', redrawPlots);
+langEl.addEventListener('change', () => {
+  prefs.lang = langEl.value as Lang;
+  savePrefs();
+  applyLanguage();
+});
+
+// Shortcuts that work anywhere on the page.
+document.addEventListener('keydown', (e) => {
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  if (!mod || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 's' && !e.shiftKey) {
+    e.preventDefault();
+    saveFile();
+  } else if (k === 'o' && !e.shiftKey) {
+    e.preventDefault();
+    openFile();
+  } else if (k === '/' || e.code === 'Slash') {
+    e.preventDefault();
+    shortcutsDialog.showModal();
+  }
+});
+
+darkQuery.addEventListener('change', applyTheme);
+window.addEventListener('beforeprint', preparePrint);
+window.addEventListener('afterprint', () => {
+  printing = false;
+  redrawPlots();
+});
+window.addEventListener('hashchange', () => void openFromHash());
 let resizeTimer = 0;
 new ResizeObserver(() => {
   clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(redrawPlots, 100);
 }).observe(notebookEl);
 
+applyLanguage();
+applyTheme();
+renderDocHead();
 syncRows();
 recalc();
+void openFromHash();

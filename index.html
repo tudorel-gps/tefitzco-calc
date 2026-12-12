@@ -4,60 +4,136 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Tefitzco Calc: a free, open-source engineering calculation notebook with units." />
+    <meta name="color-scheme" content="light dark" />
     <title>Tefitzco Calc</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23234'/%3E%3Ctext x='16' y='22' font-size='16' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3Ef(x)%3C/text%3E%3C/svg%3E" />
   </head>
   <body>
+    <a class="skip" href="#notebook" data-i18n="skip">Skip to the notebook</a>
+
     <header class="bar">
-      <h1>Tefitzco Calc</h1>
-      <div class="settings">
-        <label>Significant figures
-          <select id="sigfigs">
-            <option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option><option>10</option>
-          </select>
-        </label>
-        <label>Notation
-          <select id="notation">
-            <option value="auto" selected>Auto (SI prefixes)</option>
-            <option value="engineering">Engineering (×10³ⁿ)</option>
-            <option value="scientific">Scientific</option>
-          </select>
-        </label>
-        <button id="import-csv" type="button" title="Add a data table from a CSV file, with a plot of it">Import CSV…</button>
-        <button id="reset" type="button" title="Replace the notebook with the example">Load example</button>
+      <div class="brand">
+        <h1>Tefitzco Calc</h1>
+        <span class="tagline" data-i18n="tagline">Engineering calculations with units</span>
       </div>
+      <nav class="toolbar" aria-label="Menu">
+        <details class="menu" id="file-menu">
+          <summary data-i18n="file">File</summary>
+          <div class="menu-items">
+            <button type="button" id="cmd-new" data-i18n="new">New notebook</button>
+            <button type="button" id="cmd-open" data-i18n="open">Open file…</button>
+            <button type="button" id="cmd-save" data-i18n="save">Save to file</button>
+            <button type="button" id="cmd-share" data-i18n="share">Share link…</button>
+            <hr />
+            <button type="button" id="cmd-print" data-i18n="print">Print / save as PDF</button>
+            <button type="button" id="cmd-markdown" data-i18n="markdown">Export Markdown</button>
+            <hr />
+            <button type="button" id="cmd-import" data-i18n="importCsv">Import CSV…</button>
+          </div>
+        </details>
+        <label class="examples">
+          <span class="visually-hidden" data-i18n="examples">Examples</span>
+          <select id="examples"></select>
+        </label>
+        <details class="menu" id="settings-menu">
+          <summary data-i18n="settings">Settings</summary>
+          <div class="menu-items menu-form">
+            <label><span data-i18n="sigFigs">Significant figures</span>
+              <select id="sigfigs">
+                <option>2</option><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option><option>10</option>
+              </select>
+            </label>
+            <label><span data-i18n="notation">Notation</span>
+              <select id="notation">
+                <option value="auto" data-i18n="notationAuto">Auto (SI prefixes)</option>
+                <option value="engineering" data-i18n="notationEng">Engineering (×10³ⁿ)</option>
+                <option value="scientific" data-i18n="notationSci">Scientific</option>
+              </select>
+            </label>
+            <label><span data-i18n="theme">Theme</span>
+              <select id="theme">
+                <option value="auto" data-i18n="themeAuto">Same as system</option>
+                <option value="light" data-i18n="themeLight">Light</option>
+                <option value="dark" data-i18n="themeDark">Dark</option>
+              </select>
+            </label>
+          </div>
+        </details>
+        <label class="lang">
+          <span class="visually-hidden" data-i18n="language">Language</span>
+          <select id="lang">
+            <option value="en" lang="en">English</option>
+            <option value="ro" lang="ro">Română</option>
+          </select>
+        </label>
+        <button type="button" id="cmd-shortcuts" class="icon-btn" data-i18n-title="shortcuts" data-i18n-label="shortcuts" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">⌨</button>
+      </nav>
     </header>
 
     <main>
-      <div id="notebook" class="notebook" aria-label="Calculation notebook"></div>
+      <section class="doc-head" aria-label="Notebook details">
+        <label class="doc-title">
+          <span class="visually-hidden" data-i18n="title">Title</span>
+          <input id="doc-title" type="text" autocomplete="off" data-i18n-placeholder="titlePlaceholder" placeholder="Untitled notebook" />
+        </label>
+        <div class="doc-meta">
+          <label><span data-i18n="author">Author</span>
+            <input id="doc-author" type="text" autocomplete="name" data-i18n-placeholder="authorPlaceholder" placeholder="Your name" />
+          </label>
+          <label><span data-i18n="date">Date</span>
+            <input id="doc-date" type="date" />
+          </label>
+        </div>
+        <div class="print-meta" aria-hidden="true">
+          <h1 id="print-title"></h1>
+          <p id="print-byline"></p>
+        </div>
+      </section>
+
+      <div id="notebook" class="notebook" tabindex="-1" data-i18n-label="notebook" aria-label="Calculation notebook"></div>
 
       <details class="help">
-        <summary>How to write lines</summary>
-        <ul>
-          <li><code>R_1 = 4.7 kΩ</code> defines a variable. Lines below can use it. <code>R_1</code> and <code>R1</code> both show as R with a subscript 1; <code>tau</code>, <code>rho</code>, <code>omega</code>... show as Greek letters.</li>
-          <li><code>V / R_1</code> calculates an expression. Press <b>Steps</b> on a line to see the formula with the numbers plugged in.</li>
-          <li><code># text</code> is a note. Text after <code>#</code> on a calculation line is a comment.</li>
-          <li>A unit goes straight after a number: <code>10 mA</code>, <code>9.81 m/s^2</code>, <code>30°</code>, <code>20 °C</code>.
-            Anywhere else a name is a variable, so <code>V</code>, <code>m</code> or <code>h</code> are fine as variable names.</li>
-          <li>Inside a unit, no spaces around <code>*</code> and <code>/</code>: <code>5 km/h</code> is one speed; <code>5 km / h</code> divides by the variable <code>h</code>.</li>
-          <li>Convert with <code>to</code>: <code>5 km/h to m/s</code>.</li>
-          <li>Functions: <code>P(V, R) = V^2 / R</code>, then <code>P(12 V, 1 kΩ)</code>.</li>
-          <li>Vectors: <code>[1, 2.2, 4.7] kΩ</code>; ranges <code>0 s:0.5 s:3 s</code> (start:step:end); <code>v[2]</code> picks the 2nd value. Arithmetic works element by element. <code>table(t, V_C(t))</code> shows columns side by side.</li>
-          <li>Solve: <code>solve V^2 / R = 2 W for V</code>, optionally <code>near 5 V</code> as a starting guess. It is solved numerically and finds one solution.</li>
-          <li>Plot formulas over a range: <code>plot V_C(t), V_in for t = 0 to 2.5 s</code>. Axis labels and units come from the quantities. Move the pointer over a plot to read values; export it as SVG or PNG.</li>
-          <li>Data: write <code>meas = csv</code>, then paste CSV text under the line or open a .csv file (or use <b>Import CSV…</b> at the top). Put units in the header row, like <code>I [mA],V [V]</code>. Use a column as <code>meas.V</code>.</li>
-          <li>Plot data with <code>plot meas.V vs meas.I</code>, and add <code>with fit</code> for a least-squares straight line with the uncertainties of its slope and intercept. A plain name or column is drawn as points, a formula as a line. <code>slope(x, y)</code> and <code>intercept(x, y)</code> give the fitted values for use in calculations.</li>
-          <li>Built-in functions: sqrt, abs, sin, cos, tan, asin, acos, atan, atan2, exp, ln, log (base 10), log2, min, max, sum, mean, length, dot, cross, norm, round, floor, ceil, slope, intercept.</li>
-          <li>Constants: <code>pi</code>, <code>e</code>, <code>g</code> (9.80665 m/s²), <code>c</code>, <code>eps0</code> or <code>ε0</code>, <code>mu0</code> or <code>µ0</code>, <code>kB</code>, <code>q</code>. A variable with the same name replaces the constant.</li>
-          <li>Type <code>u</code> for µ and <code>ohm</code> for Ω if your keyboard lacks them: <code>10 uF</code>, <code>2 kohm</code>.</li>
-          <li>Enter adds a line, Backspace at the start of a line joins it to the one above, ↑/↓ move between lines.</li>
-        </ul>
+        <summary data-i18n="help">How to write lines</summary>
+        <ul id="help-items"></ul>
       </details>
+
+      <p class="print-footer" data-i18n="reportMadeWith">Made with Tefitzco Calc</p>
     </main>
 
     <footer class="foot">
-      Free and open source (MIT). Runs entirely in your browser: nothing you type leaves this page.
+      <p>
+        <span data-i18n="footerMadeBy">Made by Tefitzco</span> ·
+        <a href="mailto:contact@tefitzco.com">contact@tefitzco.com</a> ·
+        <a id="github-link" href="https://github.com/tefitzco/tefitzco-calc" rel="noopener" data-i18n="footerSource">Source code on GitHub</a> ·
+        <a href="./LICENSE.txt" data-i18n="footerLicense">MIT license</a> ·
+        <a href="./THIRD_PARTY_LICENSES.txt" data-i18n="footerThirdParty">Third-party licenses</a>
+      </p>
+      <p data-i18n="footerPrivacy">Runs entirely in your browser: nothing you type leaves this page.</p>
     </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="announce" class="visually-hidden" aria-live="polite"></div>
+
+    <dialog id="share-dialog" aria-labelledby="share-heading">
+      <h2 id="share-heading" data-i18n="shareTitle">Share link</h2>
+      <p data-i18n="shareText"></p>
+      <textarea id="share-url" readonly rows="4" aria-labelledby="share-heading"></textarea>
+      <p id="share-long" class="muted" hidden></p>
+      <div class="dialog-buttons">
+        <button type="button" id="share-copy" data-i18n="shareCopy">Copy link</button>
+        <button type="button" data-close data-i18n="close">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-heading">
+      <h2 id="shortcuts-heading" data-i18n="shortcuts">Keyboard shortcuts</h2>
+      <table id="shortcuts-table"></table>
+      <p class="muted" data-i18n="shortcutsMac"></p>
+      <div class="dialog-buttons">
+        <button type="button" data-close data-i18n="close">Close</button>
+      </div>
+    </dialog>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
