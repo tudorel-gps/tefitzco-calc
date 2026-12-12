@@ -235,7 +235,7 @@ class TexWriter {
       case 'pow': {
         const base = this.node(a);
         const exp = this.exponent(unwrap(b));
-        return { tex: `${wrapIf(base, base.prec < ATOM)}^{${exp.tex}}`, prec: POW };
+        return { tex: `${wrapIf(base, base.prec < ATOM)}^{${exp.tex}}`, prec: POW, sub: base.sub };
       }
       default: {
         const l = this.node(a);

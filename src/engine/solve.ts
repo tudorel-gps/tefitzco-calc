@@ -52,9 +52,12 @@ function asScalar(v: Value): Scalar {
 }
 
 function findRoot(g: (s: number) => Residual | null, s0: number, hasGuess: boolean): number | undefined {
-  const isRoot = (s: number) => {
+  // A root: the residual is tiny compared with the size of the two sides, or
+  // (for "... = 0", where both sides shrink) with the residual where the
+  // search started. Near a pole the residual grows instead, so it fails.
+  const isRoot = (s: number, ref: number) => {
     const v = g(s);
-    return !!v && (v.r === 0 || Math.abs(v.r) <= TOL * v.scale);
+    return !!v && (v.r === 0 || Math.abs(v.r) <= TOL * Math.max(v.scale, ref));
   };
 
   const secant = (start: number): number | undefined => {
@@ -62,6 +65,7 @@ function findRoot(g: (s: number) => Residual | null, s0: number, hasGuess: boole
     let b = start === 0 ? 1e-6 : start * (1 + 1e-4);
     let ga = g(a);
     let gb = g(b);
+    const ref = Math.abs(ga?.r ?? 0);
     for (let k = 0; k < 200 && ga && gb; k++) {
       if (gb.r === 0) break;
       const denom = gb.r - ga.r;
@@ -74,7 +78,9 @@ function findRoot(g: (s: number) => Residual | null, s0: number, hasGuess: boole
       gb = g(b);
       if (Math.abs(b - a) <= 1e-15 * Math.max(Math.abs(b), 1e-300)) break;
     }
-    return gb && isRoot(b) ? b : undefined;
+    // Running off towards infinity (1/x = 0) is not a root.
+    const tooFar = Math.abs(b) > 1e16 * Math.max(1, Math.abs(start));
+    return gb && !tooFar && isRoot(b, ref) ? b : undefined;
   };
 
   const scan = (): number | undefined => {
@@ -108,7 +114,7 @@ function findRoot(g: (s: number) => Residual | null, s0: number, hasGuess: boole
         } else hi = mid;
       }
       const root = (lo + hi) / 2;
-      if (isRoot(root)) roots.push(root); // a sign change at a pole is not a root
+      if (isRoot(root, Math.min(Math.abs(yi.r), Math.abs(yj.r)))) roots.push(root); // a sign change at a pole is not a root
     }
     if (!roots.length) return undefined;
     if (hasGuess) return roots.reduce((best, r) => (Math.abs(r - s0) < Math.abs(best - s0) ? r : best));
