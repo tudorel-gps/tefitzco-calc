@@ -15,5 +15,6 @@ export function last(lines: string[], settings?: FormatSettings): LineResult {
 export function valueIn(v: Value | undefined, unit?: string): number {
   if (v === undefined) throw new Error('no value');
   if (typeof v === 'number') return v;
+  if (Array.isArray(v)) throw new Error('vector, not a scalar');
   return unit ? v.toNumber(unit) : v.toSI().toNumber();
 }

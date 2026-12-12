@@ -6,10 +6,17 @@ import { create, all, type Unit } from 'mathjs';
 
 export const math = create(all, { predictable: true });
 
-export type Value = number | Unit;
+/** A single number or quantity. */
+export type Scalar = number | Unit;
+/** What a line or name can hold: a scalar or a vector (list) of scalars. */
+export type Value = Scalar | Scalar[];
 
 export function isUnit(v: unknown): v is Unit {
   return typeof v === 'object' && v !== null && (v as { type?: string }).type === 'Unit';
+}
+
+export function isVector(v: Value): v is Scalar[] {
+  return Array.isArray(v);
 }
 
 /** Turn the way a person types a unit into the name math.js knows. */
@@ -107,9 +114,25 @@ export const DIMENSIONS: NamedDimension[] = [
   { name: 'inductance', dims: d(1, 2, -2, -2), unit: 'H', prefixable: true },
   { name: 'magnetic flux', dims: d(1, 2, -2, -1), unit: 'Wb', prefixable: true },
   { name: 'magnetic flux density', dims: d(1, 0, -2, -1), unit: 'T', prefixable: true },
+  { name: 'resistivity', dims: d(1, 3, -3, -2), unit: 'ohm*m', prefixable: false },
+  { name: 'conductivity', dims: d(-1, -3, 3, 2), unit: 'S/m', prefixable: false },
+  { name: 'permittivity', dims: d(-1, -3, 4, 2), unit: 'F/m', prefixable: false },
+  { name: 'permeability', dims: d(1, 1, -2, -2), unit: 'H/m', prefixable: false },
+  { name: 'electric field', dims: d(1, 1, -3, -1), unit: 'V/m', prefixable: false },
+  { name: 'magnetic field strength', dims: d(0, -1, 0, 1), unit: 'A/m', prefixable: false },
+  { name: 'current density', dims: d(0, -2, 0, 1), unit: 'A/m^2', prefixable: false },
+  { name: 'heat capacity', dims: d(1, 2, -2, 0, -1), unit: 'J/K', prefixable: false },
+  { name: 'specific heat', dims: d(0, 2, -2, 0, -1), unit: 'J/(kg*K)', prefixable: false },
+  { name: 'thermal conductivity', dims: d(1, 1, -3, 0, -1), unit: 'W/(m*K)', prefixable: false },
+  { name: 'heat flux', dims: d(1, 0, -3), unit: 'W/m^2', prefixable: false },
+  { name: 'dynamic viscosity', dims: d(1, -1, -1), unit: 'Pa*s', prefixable: false },
+  { name: 'kinematic viscosity', dims: d(0, 2, -1), unit: 'm^2/s', prefixable: false },
+  { name: 'volume flow rate', dims: d(0, 3, -1), unit: 'm^3/s', prefixable: false },
+  { name: 'mass flow rate', dims: d(1, 0, -1), unit: 'kg/s', prefixable: false },
 ];
 
 export function dimsOf(v: Value): Dims {
+  if (isVector(v)) return v.length ? dimsOf(v[0]) : d();
   return isUnit(v) ? [...v.dimensions] : d();
 }
 
@@ -141,6 +164,7 @@ export function siUnitText(dims: Dims): string {
 
 /** Plain-language description of what kind of quantity this is. */
 export function describeKind(v: Value): string {
+  if (isVector(v)) return `a vector of ${v.length} value${v.length === 1 ? '' : 's'}`;
   if (!isUnit(v) || isDimensionless(v)) return 'a plain number';
   const nd = findDimension(dimsOf(v));
   if (nd) return `${/^[aeiou]/.test(nd.name) ? 'an' : 'a'} ${nd.name}`;

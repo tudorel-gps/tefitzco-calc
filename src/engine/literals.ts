@@ -5,6 +5,8 @@
 // V, m, h or t (very common in engineering) without it clashing with the
 // units volt, metre, hour or tonne.
 //
+// A unit may also follow a vector in brackets: "[1, 2.2, 4.7] kΩ".
+//
 // Inside a unit, * / · join parts only with no spaces around them:
 //   "5 km/h"   -> one quantity, 5 km per hour
 //   "12 V / t" -> 12 volts divided by the variable t
@@ -15,6 +17,10 @@ import { math, normalizeUnitText, isUnitName } from './units';
 export interface Literal {
   source: string; // as typed, e.g. "4.7 kΩ"
   value: Unit;
+  /** The number as typed ("4.7"), or '' for a unit after a vector: "[1, 2] kΩ". */
+  numberText: string;
+  /** The unit, normalized to math.js names ("kohm"). */
+  unitText: string;
 }
 
 export interface Rewritten {
@@ -23,6 +29,8 @@ export interface Rewritten {
 }
 
 export const PLACEHOLDER_PREFIX = '__q';
+/** "[...] unit" becomes a call __uN([...]) so it binds as one value. */
+export const UNIT_CALL_PREFIX = '__u';
 
 const IDENT_CHAR = /[A-Za-z0-9_Ͱ-ϿµΩ°]/;
 const NUMBER = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
@@ -64,6 +72,11 @@ export function rewriteLiterals(expr: string): Rewritten {
   const literals = new Map<string, Literal>();
   let out = '';
   let i = 0;
+  const brackets: number[] = []; // positions in `out` of open "["
+  const skipSpaces = (j: number) => {
+    while (j < expr.length && (expr[j] === ' ' || expr[j] === '\t')) j++;
+    return j;
+  };
   while (i < expr.length) {
     const c = expr[i];
     // Copy whole names (R1, x2, sin) so digits inside them aren't read as numbers.
@@ -74,16 +87,39 @@ export function rewriteLiterals(expr: string): Rewritten {
       i = j;
       continue;
     }
+    if (c === '[') {
+      brackets.push(out.length);
+      out += c;
+      i++;
+      continue;
+    }
+    if (c === ']') {
+      const open = brackets.pop();
+      const j = skipSpaces(i + 1);
+      const unitEnd = open !== undefined ? readUnit(expr, j) : -1;
+      const unitText = unitEnd > 0 ? normalizeUnitText(expr.slice(j, unitEnd)) : '';
+      const value = unitEnd > 0 ? makeUnit(1, unitText) : undefined;
+      if (value && open !== undefined) {
+        const name = `${UNIT_CALL_PREFIX}${literals.size}`;
+        literals.set(name, { source: expr.slice(j, unitEnd), value, numberText: '', unitText });
+        out = `${out.slice(0, open)}${name}(${out.slice(open)}])`;
+        i = unitEnd;
+      } else {
+        out += c;
+        i++;
+      }
+      continue;
+    }
     const num = /[0-9.]/.test(c) ? NUMBER.exec(expr.slice(i)) : null;
     if (num) {
       const numEnd = i + num[0].length;
-      let j = numEnd;
-      while (j < expr.length && (expr[j] === ' ' || expr[j] === '\t')) j++;
+      const j = skipSpaces(numEnd);
       const unitEnd = readUnit(expr, j);
-      const value = unitEnd > 0 ? makeUnit(Number(num[0]), normalizeUnitText(expr.slice(j, unitEnd))) : undefined;
+      const unitText = unitEnd > 0 ? normalizeUnitText(expr.slice(j, unitEnd)) : '';
+      const value = unitEnd > 0 ? makeUnit(Number(num[0]), unitText) : undefined;
       if (value) {
         const name = `${PLACEHOLDER_PREFIX}${literals.size}`;
-        literals.set(name, { source: expr.slice(i, unitEnd), value });
+        literals.set(name, { source: expr.slice(i, unitEnd), value, numberText: num[0], unitText });
         out += ` ${name} `;
         i = unitEnd;
       } else {

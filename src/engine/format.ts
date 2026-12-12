@@ -3,11 +3,14 @@
 
 import type { Unit } from 'mathjs';
 import {
+  type Scalar,
   type Value,
   isUnit,
+  isVector,
   isDimensionless,
   dimsOf,
   findDimension,
+  sameDims,
   siUnitText,
   prettyAtom,
   prettyUnitText,
@@ -60,24 +63,31 @@ function withExponent(mantissa: string, exp: number): string {
   return exp === 0 ? mantissa : `${mantissa}×10${superscript(exp)}`;
 }
 
-/** Format a plain number with the given significant figures and notation. */
-export function formatNumber(x: number, settings: FormatSettings = DEFAULT_SETTINGS): string {
-  if (!Number.isFinite(x)) return String(x);
-  if (x === 0) return '0';
+/** Mantissa text and power of ten for a number (exponent 0 means none). */
+export function numberParts(x: number, settings: FormatSettings = DEFAULT_SETTINGS): { mantissa: string; exponent: number } {
+  if (!Number.isFinite(x)) return { mantissa: String(x), exponent: 0 };
+  if (x === 0) return { mantissa: '0', exponent: 0 };
   const sig = clampSig(settings.sigFigs);
   const r = Number(x.toPrecision(sig));
   const e = exponentOf(r);
+  let n: number;
   switch (settings.notation) {
-    case 'engineering': {
-      const n = Math.floor(e / 3) * 3;
-      return withExponent(mantissaText(r, sig, n), n);
-    }
+    case 'engineering':
+      n = Math.floor(e / 3) * 3;
+      break;
     case 'scientific':
-      return withExponent(mantissaText(r, sig, e), e);
+      n = e;
+      break;
     default:
-      if (e >= -3 && e < 6) return mantissaText(r, sig, 0);
-      return withExponent(mantissaText(r, sig, e), e);
+      n = e >= -3 && e < 6 ? 0 : e;
   }
+  return { mantissa: mantissaText(r, sig, n), exponent: n };
+}
+
+/** Format a plain number with the given significant figures and notation. */
+export function formatNumber(x: number, settings: FormatSettings = DEFAULT_SETTINGS): string {
+  const { mantissa, exponent } = numberParts(x, settings);
+  return withExponent(mantissa, exponent);
 }
 
 export interface FormatOptions {
@@ -108,43 +118,159 @@ function siValue(u: Unit): number {
   return u.toSI().toNumber();
 }
 
-/** Format any value (number or quantity) as display text. */
-export function formatValue(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
-  if (!isUnit(v)) return formatNumber(v, settings);
+interface Choice {
+  x: number;
+  /** Pretty unit text ("kΩ", "m/s²"), '' for a plain number. */
+  unit: string;
+  /** The same unit as math.js text ("kohm"), when it has one. */
+  mathUnit?: string;
+}
 
-  if (opts.target) {
-    return join(formatNumber(v.toNumber(opts.target), settings), prettyUnitText(opts.target));
-  }
-  if (isDimensionless(v)) return formatNumber(siValue(v), settings);
+/** Decide which number and unit to show a scalar in. */
+function choose(v: Scalar, settings: FormatSettings, opts: FormatOptions): Choice {
+  if (!isUnit(v)) return { x: v, unit: '' };
+  if (opts.target) return { x: v.toNumber(opts.target), unit: prettyUnitText(opts.target), mathUnit: opts.target };
+  if (isDimensionless(v)) return { x: siValue(v), unit: '' };
 
   if (opts.asEntered && settings.notation === 'auto') {
     // Keep "4.7 kΩ" as typed, unless it would need an exponent (1e-12 F -> 1 pF).
-    const num = formatNumber(v.toNumber(), settings);
-    if (!num.includes('×10')) return join(num, ownUnitText(v));
+    const x = v.toNumber();
+    if (numberParts(x, settings).exponent === 0) return { x, unit: ownUnitText(v), mathUnit: v.formatUnits() };
   }
 
   // A single unit the result already carries, which isn't one we re-prefix:
   // keep it (2 h + 30 min = 2.5 h, 20 °C + 5 °C = 25 °C, 5 cm² · 2 = 10 cm²).
   if (v.units.length === 1) {
     const a = v.units[0];
-    if (!SI_NAMES.has(a.unit.name) || a.power !== 1) {
-      return join(formatNumber(v.toNumber(), settings), ownUnitText(v));
-    }
+    if (!SI_NAMES.has(a.unit.name) || a.power !== 1) return { x: v.toNumber(), unit: ownUnitText(v), mathUnit: v.formatUnits() };
   }
 
   const dim = findDimension(dimsOf(v));
-  if (!dim) return join(formatNumber(siValue(v), settings), siUnitText(dimsOf(v)));
+  if (!dim) return { x: siValue(v), unit: siUnitText(dimsOf(v)) };
 
   if (dim.prefixable && settings.notation === 'auto') {
     const base = dim.prefixUnit ?? dim.unit;
     const x = v.toNumber(base);
-    if (x === 0) return join('0', prettyUnitText(dim.unit));
+    if (x === 0) return { x: 0, unit: prettyUnitText(dim.unit), mathUnit: dim.unit };
     const sig = clampSig(settings.sigFigs);
     const e = exponentOf(Number(x.toPrecision(sig)));
-    const p = Math.min(dim.maxPrefix ?? 12, Math.max(-15, Math.floor(e / 3) * 3));
-    const prefix = PREFIXES[p];
-    return join(formatNumber(x / 10 ** p, settings), prettyUnitText(prefix + base));
+    const wanted = Math.floor(e / 3) * 3;
+    // Past the prefix range (q = 1.602×10⁻¹⁹ C, not 1.602×10⁻⁴ fC) show the
+    // plain unit with a power of ten instead.
+    if (wanted < -15 || (wanted > 12 && dim.maxPrefix === undefined)) {
+      return { x: v.toNumber(dim.unit), unit: prettyUnitText(dim.unit), mathUnit: dim.unit };
+    }
+    const p = Math.min(dim.maxPrefix ?? 12, wanted);
+    return { x: x / 10 ** p, unit: prettyUnitText(PREFIXES[p] + base), mathUnit: PREFIXES[p] + base };
   }
 
-  return join(formatNumber(v.toNumber(dim.unit), settings), prettyUnitText(dim.unit));
+  return { x: v.toNumber(dim.unit), unit: prettyUnitText(dim.unit), mathUnit: dim.unit };
+}
+
+/** Longest vector shown in full; longer ones are shortened with "…". */
+export const MAX_SHOWN = 12;
+
+function shownItems<T>(items: T[]): (T | undefined)[] {
+  if (items.length <= MAX_SHOWN) return items;
+  return [...items.slice(0, MAX_SHOWN - 2), undefined, items[items.length - 1]];
+}
+
+/**
+ * One unit to show every element of a vector in (math.js text), chosen from
+ * its largest element: [0, 1, 2] ms rather than [0 s, 1 ms, 2 ms].
+ */
+export function commonUnit(items: Scalar[], settings: FormatSettings = DEFAULT_SETTINGS): string | undefined {
+  if (!items.length || !items.every(isUnit)) return undefined;
+  const dims = dimsOf(items[0]);
+  if (!items.every((s) => sameDims(dimsOf(s), dims))) return undefined;
+  const largest = items.reduce((a, b) => (Math.abs((b as Unit).toSI().toNumber()) > Math.abs((a as Unit).toSI().toNumber()) ? b : a));
+  return choose(largest, settings, {}).mathUnit;
+}
+
+export interface Column {
+  /** Pretty unit shared by every cell, '' if none (plain numbers or mixed kinds). */
+  unit: string;
+  /** Numbers in that unit (only when there is a shared unit). */
+  values: number[];
+  /** Display text per cell: just the number if there is a shared unit. */
+  cells: string[];
+}
+
+/** Format a list of values for a vector or table column, with one shared unit if possible. */
+export function formatColumn(items: Scalar[], settings: FormatSettings = DEFAULT_SETTINGS, target?: string): Column {
+  const unit = target ?? commonUnit(items, settings);
+  if (!unit) return { unit: '', values: [], cells: items.map((s) => formatValue(s, settings)) };
+  const values = items.map((s) => choose(s, settings, { target: unit }).x);
+  return { unit: prettyUnitText(unit), values, cells: values.map((x) => formatNumber(x, settings)) };
+}
+
+/** Format any value (number, quantity or vector) as display text. */
+export function formatValue(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  if (isVector(v)) {
+    const col = formatColumn(v, settings, opts.target);
+    const items = shownItems(col.cells).map((c) => c ?? '…');
+    return join(`[${items.join(', ')}]`, col.unit);
+  }
+  const c = choose(v, settings, opts);
+  return join(formatNumber(c.x, settings), c.unit);
+}
+
+// ---- LaTeX ----------------------------------------------------------------
+
+const SUPER_DIGITS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
+/** LaTeX for pretty unit text such as "kΩ", "m/s²", "kg·m²/(s³·A)", "°C". */
+export function unitTex(unit: string): string {
+  let out = '';
+  let i = 0;
+  while (i < unit.length) {
+    const ch = unit[i];
+    if (ch === '·') {
+      out += '\\cdot ';
+      i++;
+    } else if (ch === '⁻' || SUPER_DIGITS.includes(ch)) {
+      let sup = '';
+      while (i < unit.length && (unit[i] === '⁻' || SUPER_DIGITS.includes(unit[i]))) {
+        sup += unit[i] === '⁻' ? '-' : String(SUPER_DIGITS.indexOf(unit[i]));
+        i++;
+      }
+      out += `^{${sup}}`;
+    } else if (/[A-Za-zΩµ°]/.test(ch)) {
+      let atom = '';
+      while (i < unit.length && /[A-Za-zΩµ°]/.test(unit[i])) atom += unit[i++];
+      const body = atom
+        .replace(/°/g, '{}^{\\circ}')
+        .replace(/Ω/g, '\\Omega ')
+        .replace(/µ/g, '\\mu ');
+      out += `\\mathrm{${body.trim()}}`;
+    } else {
+      out += ch === '/' ? '/' : ch;
+      i++;
+    }
+  }
+  return out;
+}
+
+/** LaTeX for a plain number, with the given settings. */
+export function numberTex(x: number, settings: FormatSettings = DEFAULT_SETTINGS): string {
+  const { mantissa, exponent } = numberParts(x, settings);
+  return exponent === 0 ? mantissa : `${mantissa}\\times 10^{${exponent}}`;
+}
+
+/** LaTeX for any value. */
+export function valueTex(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  if (isVector(v)) {
+    const col = formatColumn(v, settings, opts.target);
+    if (!col.unit) {
+      const items = shownItems(v).map((s) => (s === undefined ? '\\ldots' : valueTex(s, settings)));
+      return `\\left[${items.join(',\\ ')}\\right]`;
+    }
+    const nums = shownItems(col.values).map((x) => (x === undefined ? '\\ldots' : numberTex(x, settings)));
+    return `\\left[${nums.join(',\\ ')}\\right]${col.unit === '°' ? '^{\\circ}' : `\\,${unitTex(col.unit)}`}`;
+  }
+  const c = choose(v, settings, opts);
+  const num = numberTex(c.x, settings);
+  if (!c.unit) return num;
+  if (c.unit === '°') return `${num}^{\\circ}`;
+  return `${num}\\,${unitTex(c.unit)}`;
 }
