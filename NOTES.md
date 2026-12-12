@@ -9,22 +9,34 @@ Cloudflare Pages at calc.tefitzco.com.
 - **Stage 1** (done): calculation engine with units, minimal UI.
 - **Stage 2** (done): user functions, constants with units, typeset math
   (KaTeX), optional substitution steps, vectors and tables, numerical solve.
+- **Stage 3** (done): plot cells drawn as our own SVG (axes with units and
+  SI prefixes, grid, legend, cursor readout), CSV import into data tables,
+  least-squares line fit with uncertainties, SVG and PNG export.
 
 ### What exists
 
 - **Engine** (`src/engine/`), pure TypeScript with no DOM code:
   - `notebook.ts`: a notebook is a list of lines, evaluated top to bottom;
     each line sees the variables and functions defined above it. Line kinds:
-    note, assignment, expression, function definition, solve, table.
-    `evaluateNotebook(lines, settings)` is pure, so the UI re-runs it on every
-    keystroke. Each result carries plain text (`display`), LaTeX (`tex`), the
-    LaTeX with values substituted (`texSteps`), and table data.
+    note, assignment, expression, function definition, solve, table, data
+    (CSV) and plot. `evaluateNotebook(lines, settings, data)` is pure, so the
+    UI re-runs it on every keystroke; `data[i]` is the CSV text attached to
+    line i. Each result carries plain text (`display`), LaTeX (`tex`), the
+    LaTeX with values substituted (`texSteps`), table data, and plot data.
   - `literals.ts`: finds quantity literals (`4.7 kΩ`, `9.81 m/s^2`, `30°`,
     and `[1, 2] kΩ` for vectors).
   - `evaluate.ts`: walks the parse tree, checks dimensions, runs built-in and
     user functions, handles vectors, ranges, indexing and `to` conversions,
     and writes plain-language errors.
   - `solve.ts`: numerical solver for one equation in one unknown.
+  - `plot.ts`: reads a plot line, samples formulas, collects data series,
+    and produces numbers ready to draw (axes, ticks, series, fits). No
+    drawing code.
+  - `axis.ts`: "nice" tick positions (1, 2, 5 × 10ⁿ) and the unit an axis is
+    labelled in (SI prefix, or a power of ten).
+  - `csv.ts`: CSV text to a table of columns, with units from the header.
+  - `fit.ts`: least-squares straight line with standard uncertainties, and
+    "(4.70 ± 0.05) kΩ" formatting.
   - `tex.ts`: parse tree to LaTeX, with optional substitution of values.
   - `format.ts`: significant figures, notation, choosing the unit to show,
     shared units for vectors and table columns; text and LaTeX output.
@@ -38,14 +50,26 @@ Cloudflare Pages at calc.tefitzco.com.
   a line, Backspace at the start joins it with the line above, ↑/↓ move.
   Settings: significant figures and notation. Notebook, settings and the
   per-line Steps choice are saved in `localStorage` on this device only.
-  Light and dark themes follow the system.
-- **Tests** (`tests/`, 208 cases): Stage 1 physics, conversions, prefixes,
+  Light and dark themes follow the system. A plot line shows its plot under
+  the line with a cursor readout (pointer, or focus and ←/→) and Export
+  SVG/PNG buttons. A `name = csv` line has a CSV box under it (paste, or
+  open a file); **Import CSV…** in the header adds a table line and a plot
+  of its second column against its first. CSV text is saved with the
+  notebook in `localStorage`.
+- **Plot drawing** (`src/plotsvg.ts`): plot data to an SVG string, with no
+  DOM, so the same code draws the page, the SVG export and (via a canvas)
+  the PNG export, and is unit-tested.
+- **Tests** (`tests/`, 272 cases): Stage 1 physics, conversions, prefixes,
   display and dimension errors; plus built-in and user functions, constants
   (values, display, shadowing), vectors, ranges, indexing, tables, the solver
   (units inferred or from the guess, transcendental equations, no-solution
   and pole cases), and rendering (LaTeX for names, fractions, exponents,
   units, substitution steps, and KaTeX strict-mode rendering of a realistic
-  notebook).
+  notebook). Stage 3: tick generation (steps, ends, floating-point noise,
+  labels), axis units (prefixes, prefix caps, powers of ten, °C, mixed kinds),
+  CSV parsing (headers, units, separators, decimal commas, errors), the fit
+  (checked against hand-worked values), plot lines (sampling, gaps, units,
+  data, fits, errors) and the SVG output.
 
 ### How to run
 
@@ -87,10 +111,24 @@ sub-path.
   unit in its header. A scalar column is repeated.
 - `solve <left> = <right> for x` solves numerically and defines `x` for the
   lines below; `... for x near 5 V` gives a starting guess (and the unit).
+- `plot V_C(t), V_in for t = 0 to 2.5 s` plots formulas over a range (201
+  points; a bare `0` start takes the end's unit). `plot y vs x` plots against
+  a vector or table column. `plot a, b vs x` shares the x; `plot a vs x1, b
+  vs x2` gives each its own; a `for` plot can include `y vs x` data series.
+  A plain name or table column is drawn as **points**, any other formula as a
+  **line**. `... with fit` adds a least-squares straight line to each points
+  series (or to each line, if there are no points).
+- `meas = csv` makes a data table from the CSV text attached to the line.
+  Header row: names, with units as `I [mA]`, `I (mA)` or `I / mA` (cells may
+  carry units instead: `4.7 kΩ`). Columns are used as `meas.I`. Comma,
+  semicolon or tab separated (with `;` or tab a decimal comma is accepted).
+  Up to 1000 rows and 50 columns.
+- `slope(x, y)` and `intercept(x, y)` give the least-squares line's values
+  with units (e.g. a resistance from V against I).
 - `u` may be typed for µ and `ohm` for Ω.
 - Built-in functions: sqrt, abs, sin, cos, tan, asin, acos, atan, atan2,
   sinh, cosh, tanh, exp, ln, log (base 10), log10, log2, min, max, sum, mean,
-  length, dot, cross, norm, round, floor, ceil. Inverse trig returns an angle
+  length, dot, cross, norm, round, floor, ceil, slope, intercept. Inverse trig returns an angle
   in rad, so `atan(1) to deg` gives 45°. min, max, sum and mean take several
   values or a vector.
 - Constants: `pi`/`π`, `e`, `g` = 9.80665 m/s², `c` = 299 792 458 m/s,
@@ -215,6 +253,51 @@ left − right = 0:
   number and then each named quantity (length, voltage...) and keep the
   first that makes both sides the same kind of quantity.
 
+### Plots (Stage 3)
+
+- **Our own SVG, no chart library.** A plot is a few hundred elements; the
+  drawing code is about 350 lines, all of Stage 3 adds about 10 KB gzipped,
+  and the SVG string doubles as the export. The engine (`plot.ts`) produces numbers and
+  labels only; `plotsvg.ts` turns them into SVG.
+- **Axis units**: one unit per axis, chosen like results are (the largest
+  value picks the SI prefix: 0…2.5 ms reads 0, 0.5 … 2.5 with "[ms]"), always
+  with prefixes whatever the notation setting. Units that take no prefix
+  (m/s), capped prefixes (no ks) and big or small plain numbers get a common
+  power of ten in the label instead: "[10⁶ m/s]", "[10³ s]". Labels use the
+  quantity as typed (`V_C(t) [V]`), or the kind of quantity ("voltage [V]")
+  when several curves share the axis.
+- **Ticks**: steps of 1, 2 or 5 × 10ⁿ aiming at about 6 ticks (at most
+  10). For `for` plots the x axis is exactly the range; otherwise axes
+  extend to the next tick. Tick labels all use the same number of decimals.
+- **One y axis only.** Curves of different kinds (a voltage and a current)
+  give an error instead of a second axis; plot them on separate lines.
+- **Gaps**: if a formula fails at some points (1/x at 0, sqrt of a negative)
+  those points are left out and the line breaks there. If it fails at every
+  point the error is shown.
+- **Colours**: a fixed series order checked for colour-vision deficiency in
+  light and dark; points also differ by marker shape (circle, square,
+  triangle, diamond), and a legend appears whenever there are two or more
+  series, so colour is never the only cue. Exports always use the light
+  theme on white, since they usually go into reports. PNG is drawn at 2×.
+- **Cursor**: shows the x value and each line's value there (straight-line
+  interpolation between samples), and for data the nearest point. Values
+  are shown in the axis units, so they match the tick labels.
+
+### Data and fits (Stage 3)
+
+- CSV text belongs to its `name = csv` line (saved alongside the lines), so
+  the notebook stays a list of short text lines and the engine stays pure.
+- A data table is not a value: it lives in its own map, and only
+  `name.column` (a vector) can be used in formulas. Using the table itself
+  says which columns it has.
+- The fit is ordinary least squares with equal weights and no x
+  uncertainty. Reported: slope and intercept with **standard uncertainties**
+  (one standard deviation, from the scatter about the line, n − 2 degrees of
+  freedom), R² and n. The uncertainty is rounded to 2 significant figures and
+  the value to the same decimal place: "(4.676 ± 0.034) kΩ". With two points
+  the line is exact and no uncertainty is given. The slope's unit is y/x, so
+  V against I gives a resistance.
+
 ### Other decisions
 
 - `log` is base 10 and `ln` is natural log, as in most engineering texts.
@@ -236,12 +319,24 @@ left − right = 0:
 - `5 m/t`, with no spaces, reads `t` as tonne. Spaces around `/` mean the
   variable `t`. The help text says this.
 - A unit after a constant is not read as a unit (`pi rad`); write `pi * 1 rad`.
-- The bundle is about 275 KB gzipped (math.js in full, plus KaTeX).
+- The bundle is about 285 KB gzipped (math.js in full, plus KaTeX).
 - The solver finds one root, not all of them. When there are several, give
   a guess near the one you want. Roots that touch zero without crossing it
   are found only when the secant step reaches them (it does for (x − 2)² = 0).
 - No matrices yet; vectors are one-dimensional.
 - `rho` and `ρ` render the same but are different variables.
+- Plots: linear axes only (no log axes, so no Bode plots yet), one y axis,
+  at most 8 series, 201 samples per formula (sharp features between samples
+  can be missed). Text width in the legend is estimated, not measured, so a
+  very long label can overlap the next legend item.
+- The fit is a straight line only, unweighted; per-point error bars are not
+  read from the CSV.
+- Data tables cannot be built from formulas, and a column cannot be added
+  to a table; use vectors and `table(...)` for computed columns.
+- A large CSV makes `localStorage` bigger (it is stored as text); browsers
+  allow about 5 MB.
+- The cursor readout is made for a mouse or the keyboard; it has not been
+  tried on a touch screen.
 - Substitution shows values with the display settings (4 significant figures
   by default), so the plugged-in numbers are rounded; the result is computed
   from the full-precision values.
@@ -260,8 +355,11 @@ left − right = 0:
   autocomplete for names and units.
 - **Files**: save/open notebooks as plain text files, share by URL fragment
   (no server), print/PDF layout with the typeset lines.
-- **More maths**: matrices, plots of a function or table, systems of
-  equations, complex numbers (AC circuits), all roots of a polynomial.
+- **More maths**: matrices, systems of equations, complex numbers (AC
+  circuits), all roots of a polynomial.
+- **Plots**: log axes (Bode plots), a second plot type for bars or
+  histograms, error bars from CSV columns, weighted and polynomial fits,
+  zoom and pan, choosing the axis unit (`plot ... in ms`).
 - **Display**: per-line "show in" unit preference, a temperature difference
   unit, choosing whether angles count as dimensionless.
 - **Deployment**: Cloudflare Pages project, `_headers` with a strict CSP.
