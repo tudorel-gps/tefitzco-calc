@@ -8,6 +8,8 @@
 //   P(V, R) = V^2 / R           function definition
 //   solve x^2 = 2 for x         numerical solve; defines x for the lines below
 //   table(R, I, P)              table of vectors, one column each
+//   meas = csv                  data table; the CSV text comes with the line
+//   plot V_C(t) for t = 0 to 3 s   plot (see plot.ts)
 
 import type { MathNode } from 'mathjs';
 import { type Value, isVector } from './units';
@@ -27,14 +29,18 @@ import {
 import { DEFAULT_SETTINGS, formatColumn, formatValue, unitTex, valueTex, type FormatSettings } from './format';
 import { exprTex, nameTex, nodeTex } from './tex';
 import { solveEquation } from './solve';
+import { parseCsv, CsvError, type DataTable } from './csv';
+import { evaluatePlot, parsePlotSpec, type PlotResult } from './plot';
 
-export type LineKind = 'empty' | 'note' | 'assignment' | 'expression' | 'function' | 'solve' | 'table';
+export type LineKind = 'empty' | 'note' | 'assignment' | 'expression' | 'function' | 'solve' | 'table' | 'data' | 'plot';
 
 export interface TableResult {
   /** LaTeX for each column header (the expression that made the column). */
   headers: string[];
   /** Display text for each cell, row by row. */
   rows: string[][];
+  /** Rows left out of `rows` (long data tables show the start and the end). */
+  hidden?: number;
 }
 
 export interface LineResult {
@@ -53,8 +59,10 @@ export interface LineResult {
   tex?: string;
   /** Typeset line with the substitution step: name = formula = numbers = result. */
   texSteps?: string;
-  /** For table lines. */
+  /** For table and data lines. */
   table?: TableResult;
+  /** For plot lines. */
+  plot?: PlotResult;
 }
 
 const NAME = '[A-Za-z_\\u00B5\\u0370-\\u03FF][A-Za-z0-9_\\u00B5\\u0370-\\u03FF]*';
@@ -62,7 +70,12 @@ const ASSIGNMENT = new RegExp(`^(${NAME})\\s*=(?!=)(.*)$`);
 const FUNCTION_DEF = new RegExp(`^(${NAME})\\s*\\(\\s*((?:${NAME})(?:\\s*,\\s*${NAME})*)?\\s*\\)\\s*=(?!=)(.*)$`);
 const SOLVE = new RegExp(`^solve\\s+(.+?)\\s+for\\s+(${NAME})(?:\\s+near\\s+(.+))?$`);
 const TABLE = /^table\s*\((.*)\)$/;
-const RESERVED = new Set([...Object.keys(FUNCTIONS), 'to', 'pi', 'π', 'table', 'solve', 'for', 'near']);
+const DATA = new RegExp(`^(${NAME})\\s*=\\s*csv$`);
+const PLOT = /^plot(?:\s+(.*))?$/;
+const RESERVED = new Set([...Object.keys(FUNCTIONS), 'to', 'pi', 'π', 'table', 'solve', 'for', 'near', 'plot', 'vs', 'csv']);
+
+/** Data tables longer than this show their first and last rows only. */
+export const MAX_TABLE_ROWS = 12;
 
 interface Classified {
   kind: LineKind;
@@ -88,6 +101,10 @@ function classify(raw: string): Classified {
   if (m) return { kind: 'solve', text: m[1], name: normalizeName(m[2]), guess: m[3] };
   m = TABLE.exec(text);
   if (m) return { kind: 'table', text: m[1] };
+  m = PLOT.exec(text);
+  if (m) return { kind: 'plot', text: m[1] ?? '' };
+  m = DATA.exec(text);
+  if (m) return { kind: 'data', name: normalizeName(m[1]), text: '' };
   m = FUNCTION_DEF.exec(text);
   if (m) {
     const params = m[2] ? m[2].split(',').map((p) => normalizeName(p.trim())) : [];
@@ -129,12 +146,36 @@ function isSelfEvident(p: Parsed, ev: Evaluated): boolean {
   return t.type === 'ConstantNode';
 }
 
-/** Evaluate every line. Pure: same lines and settings always give the same results. */
-export function evaluateNotebook(lines: string[], settings: FormatSettings = DEFAULT_SETTINGS): LineResult[] {
+/** A data table as a TableResult, with each column in its header unit if it has one. */
+function dataTableResult(t: DataTable, settings: FormatSettings): TableResult {
+  const formatted = t.columns.map((c) => formatColumn(c.values, settings, c.unit || undefined));
+  const all = Array.from({ length: t.rows }, (_, i) => formatted.map((f) => f.cells[i]));
+  const long = t.rows > MAX_TABLE_ROWS;
+  return {
+    headers: t.columns.map((c, k) => {
+      const u = formatted[k].unit;
+      const head = nameTex(c.name);
+      return u ? `${head}\\ \\left[${u === '°' ? '{}^{\\circ}' : unitTex(u)}\\right]` : head;
+    }),
+    rows: long ? [...all.slice(0, MAX_TABLE_ROWS - 2), t.columns.map(() => '⋮'), all[t.rows - 1]] : all,
+    hidden: long ? t.rows - (MAX_TABLE_ROWS - 1) : undefined,
+  };
+}
+
+/**
+ * Evaluate every line. Pure: same input always gives the same results.
+ * `data[i]` is the CSV text that belongs to line i, for "name = csv" lines.
+ */
+export function evaluateNotebook(
+  lines: string[],
+  settings: FormatSettings = DEFAULT_SETTINGS,
+  data: readonly (string | undefined | null)[] = [],
+): LineResult[] {
   const parsed = lines.map(classify);
   const scope = new Map<string, Value>();
   const functions = new Map<string, UserFunction>();
   const failed = new Map<string, number>();
+  const tables = new Map<string, DataTable>();
 
   return parsed.map((line, index) => {
     if (line.kind === 'empty') return { kind: 'empty' };
@@ -144,7 +185,7 @@ export function evaluateNotebook(lines: string[], settings: FormatSettings = DEF
     parsed.forEach((p, j) => {
       if (j > index && p.name && !definedBelow.has(p.name)) definedBelow.set(p.name, j + 1);
     });
-    const ctx: EvalContext = { scope, functions, definedBelow, failed };
+    const ctx: EvalContext = { scope, functions, definedBelow, failed, tables };
     const result: LineResult = { kind: line.kind, name: line.name };
     const lhsTex = line.name ? nameTex(line.name) : '';
     let p: Parsed | undefined;
@@ -164,7 +205,7 @@ export function evaluateNotebook(lines: string[], settings: FormatSettings = DEF
           // Every name in the formula must be a parameter or known above.
           const used = namesUsed(p.tree);
           for (const s of used.symbols) {
-            if (params.includes(s) || scope.has(s) || p.literals.has(s) || s in CONSTANTS) continue;
+            if (params.includes(s) || scope.has(s) || tables.has(s) || p.literals.has(s) || s in CONSTANTS) continue;
             if (failed.has(s)) throw new CalcError(`${s} has no value because line ${failed.get(s)} has an error.`);
             throw new CalcError(`${s} is not defined. Add it as a parameter, ${name}(${[...params, s].join(', ')}), or define it above.`);
           }
@@ -172,7 +213,7 @@ export function evaluateNotebook(lines: string[], settings: FormatSettings = DEF
             if (f in FUNCTIONS || functions.has(f) || p.literals.has(f)) continue;
             throw new CalcError(f === name ? `${name} cannot call itself.` : `There is no function called ${f}().`);
           }
-          functions.set(name, { name, params, parsed: p, scope: new Map(scope), functions: new Map(functions) });
+          functions.set(name, { name, params, parsed: p, scope: new Map(scope), functions: new Map(functions), tables: new Map(tables) });
           failed.delete(name);
           break;
         }
@@ -187,7 +228,34 @@ export function evaluateNotebook(lines: string[], settings: FormatSettings = DEF
             `${exprTex(sol.lhs, { settings })} = ${exprTex(sol.rhs, { settings })}` +
             `\\quad\\Rightarrow\\quad ${lhsTex} = ${valueTex(sol.value, settings)}\\quad\\text{(solved numerically)}`;
           scope.set(name, sol.value);
+          tables.delete(name);
           failed.delete(name);
+          break;
+        }
+
+        case 'data': {
+          const name = line.name!;
+          checkName(name, 'table');
+          result.tex = `${lhsTex} = \\text{data table}`;
+          let t: DataTable;
+          try {
+            t = parseCsv(data[index] ?? '');
+          } catch (e) {
+            if (e instanceof CsvError) throw new CalcError(e.message);
+            throw e;
+          }
+          const rowsText = `${t.rows} row${t.rows === 1 ? '' : 's'}`;
+          result.tex = `${lhsTex} = \\text{data table, ${rowsText}: } ${t.columns.map((c) => `${lhsTex}.${nameTex(c.name)}`).join(',\\ ')}`;
+          result.display = `${rowsText}; columns ${t.columns.map((c) => `${name}.${c.name}`).join(', ')}`;
+          result.table = dataTableResult(t, settings);
+          tables.set(name, t);
+          scope.delete(name);
+          failed.delete(name);
+          break;
+        }
+
+        case 'plot': {
+          result.plot = evaluatePlot(parsePlotSpec(line.text), ctx, settings);
           break;
         }
 
@@ -242,6 +310,7 @@ export function evaluateNotebook(lines: string[], settings: FormatSettings = DEF
           }
           if (line.name) {
             scope.set(line.name, ev.value);
+            tables.delete(line.name);
             failed.delete(line.name);
           }
           break;
@@ -255,6 +324,7 @@ export function evaluateNotebook(lines: string[], settings: FormatSettings = DEF
       if (line.name) {
         scope.delete(line.name);
         functions.delete(line.name);
+        tables.delete(line.name);
         failed.set(line.name, index + 1);
       }
       if (!result.tex && p) result.tex = `${lhsTex ? `${lhsTex} = ` : ''}${exprTex(p, { settings })}`;
