@@ -22,6 +22,12 @@ Cloudflare Pages at calc.tefitzco.com.
   tests and the production build pass. The repository is public at
   https://github.com/tudorel-gps/tefitzco-calc; the latest commits are
   local only (not pushed). Not yet deployed to Cloudflare Pages.
+- **Open-source foundations** (done, 2026-12-12): README for newcomers,
+  CONTRIBUTING, CODE_OF_CONDUCT (Contributor Covenant 2.1), SECURITY,
+  CHANGELOG (0.1.0), issue forms (bug, wrong calculation result, feature),
+  PR checklist, FUNDING.yml placeholders, CI (lint, tests, build) with
+  oxlint as the linter, AGENTS.md, docs/ECOSYSTEM.md. The shared skeleton
+  for future tools is the separate `tool-template` repository.
 
 ### What exists
 
@@ -404,6 +410,24 @@ left − right = 0:
   every keystroke); line numbers are hidden from screen readers; KaTeX
   outputs MathML for screen readers; visible focus outlines; muted text
   darkened to meet 4.5:1 contrast; `html lang` follows the UI language.
+
+### Tooling and community (open-source foundations)
+
+- **Linter: oxlint**, not ESLint. typescript-eslint (needed for ESLint to
+  read TypeScript) supports TypeScript only below 6.1, and this project uses
+  TypeScript 7. oxlint parses TypeScript itself, needs no TypeScript
+  install and lints the whole repository in well under a second. Rules are
+  in `.oxlintrc.json`: correctness errors, suspicious-code warnings, plus a
+  few style rules; `npm run lint` allows no warnings. Rules that fight the
+  code's style (sorting fresh arrays, functions inside functions, CSS
+  side-effect imports) and Vitest rules that misread `expect(value,
+  message)` are turned off, with test-only overrides.
+- **CI** (`.github/workflows/ci.yml`): one job on Ubuntu with Node 22:
+  `npm ci`, lint, tests, build, on every push and pull request; read-only
+  permissions, no secrets, cancelled when a newer run starts.
+- **Issue forms**: the "Calculation gives a wrong result" form requires the
+  input, what the app showed, the expected value and the **source** of the
+  expected value, so a report can become a test.
 
 ### Other decisions
 
