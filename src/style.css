@@ -63,7 +63,7 @@ body {
 }
 .settings button { cursor: pointer; }
 
-main { max-width: 60rem; margin: 1.25rem auto; padding: 0 1rem; }
+main { max-width: 76rem; margin: 1.25rem auto; padding: 0 1rem; }
 
 .notebook {
   background: var(--paper);
@@ -74,11 +74,14 @@ main { max-width: 60rem; margin: 1.25rem auto; padding: 0 1rem; }
 
 .line {
   display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-  align-items: baseline;
+  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(0, 1.25fr) 4.5rem;
+  align-items: center;
   column-gap: 0.75rem;
-  padding: 0 1rem 0 0;
+  padding: 0.1rem 1rem 0.1rem 0;
+  min-height: 2.4rem;
 }
+.line[data-kind='table'] { align-items: start; }
+.line[data-kind='table'] .src, .line[data-kind='table'] .num, .line[data-kind='table'] .steps { margin-top: 0.45rem; }
 .line:focus-within { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 
 .num { text-align: right; color: var(--muted); font: 0.75rem var(--mono); user-select: none; }
@@ -93,10 +96,30 @@ main { max-width: 60rem; margin: 1.25rem auto; padding: 0 1rem; }
   padding: 0;
 }
 
-.result { font: 1rem/1.9 var(--mono); color: var(--result); white-space: nowrap; }
+.out { min-width: 0; overflow-x: auto; overflow-y: hidden; color: var(--ink); }
+.math { font-size: 1.1rem; padding: 0.2rem 0; }
+.math .katex { white-space: nowrap; }
+.line.has-error .math { color: var(--muted); }
+
+.steps {
+  justify-self: end;
+  font: 0.75rem var(--sans);
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  cursor: pointer;
+}
+.steps[aria-pressed='true'] { color: var(--paper); background: var(--accent); border-color: var(--accent); }
+.steps[hidden] { display: block; visibility: hidden; }
+
+.table-wrap table { border-collapse: collapse; margin: 0.25rem 0 0.5rem; font: 0.9rem var(--mono); }
+.table-wrap th, .table-wrap td { padding: 0.2rem 0.75rem; text-align: right; border-bottom: 1px solid var(--rule); }
+.table-wrap th { font-weight: normal; border-bottom: 2px solid var(--rule); }
 
 .error {
-  grid-column: 2 / 4;
+  grid-column: 2 / 5;
   font-size: 0.85rem;
   color: var(--error);
 }
@@ -116,3 +139,9 @@ main { max-width: 60rem; margin: 1.25rem auto; padding: 0 1rem; }
 .help li { margin: 0.3rem 0; }
 
 .foot { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 1rem 1rem 2rem; }
+
+@media (max-width: 40rem) {
+  .line { grid-template-columns: 2rem minmax(0, 1fr) auto; }
+  .out { grid-column: 2 / 4; grid-row: 2; }
+  .error { grid-column: 2 / 4; }
+}

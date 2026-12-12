@@ -140,6 +140,9 @@ function valuePrec(v: Value, tex: string): number {
 }
 
 class TexWriter {
+  /** Inside an exponent: write a/b instead of a tiny \frac. */
+  private inExponent = 0;
+
   constructor(
     private literals: Map<string, Literal>,
     private settings: FormatSettings,
@@ -186,7 +189,7 @@ class TexWriter {
 
   private symbol(name: string): T {
     const lit = this.literals.get(name);
-    if (lit) return { tex: literalTex(lit), prec: MUL };
+    if (lit) return { tex: literalTex(lit), prec: MUL, sub: true };
     const v = this.substitute?.(name);
     if (v !== undefined) {
       const tex = valueTex(v, this.settings);
@@ -220,13 +223,18 @@ class TexWriter {
         return { tex: `${lt}${dot ? ' \\cdot ' : '\\,'}${rt}`, prec: MUL };
       }
       case 'divide': {
+        if (this.inExponent) {
+          const l = this.node(a);
+          const r = this.node(b);
+          return { tex: `${wrapIf(l, l.prec < MUL)}/${wrapIf(r, r.prec < POW)}`, prec: MUL };
+        }
         const top = this.node(unwrap(a));
         const bottom = this.node(unwrap(b));
         return { tex: `\\frac{${top.tex}}{${bottom.tex}}`, prec: POW };
       }
       case 'pow': {
         const base = this.node(a);
-        const exp = this.node(unwrap(b));
+        const exp = this.exponent(unwrap(b));
         return { tex: `${wrapIf(base, base.prec < ATOM)}^{${exp.tex}}`, prec: POW };
       }
       default: {
@@ -234,6 +242,15 @@ class TexWriter {
         const r = b ? this.node(b) : undefined;
         return { tex: r ? `${l.tex}\\ \\mathrm{${op}}\\ ${r.tex}` : `${op}${l.tex}`, prec: ADD };
       }
+    }
+  }
+
+  private exponent(node: MathNode): T {
+    this.inExponent++;
+    try {
+      return this.node(node);
+    } finally {
+      this.inExponent--;
     }
   }
 
@@ -257,7 +274,7 @@ class TexWriter {
       case 'ceil':
         return { tex: `\\left\\lceil ${list}\\right\\rceil`, prec: ATOM };
       case 'exp':
-        return { tex: `e^{${list}}`, prec: POW };
+        return { tex: `e^{${this.exponent(args[0]).tex}}`, prec: POW };
     }
     const head = FUNCTION_TEX[name] ?? (OPERATOR_NAMES.has(name) ? `\\operatorname{${name}}` : nameTex(name));
     return { tex: `${head}\\left(${list}\\right)`, prec: ATOM };

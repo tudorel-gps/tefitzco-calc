@@ -33,16 +33,20 @@
       <details class="help">
         <summary>How to write lines</summary>
         <ul>
-          <li><code>R1 = 4.7 kΩ</code> defines a variable. Lines below can use it.</li>
-          <li><code>V / R1</code> calculates an expression.</li>
+          <li><code>R_1 = 4.7 kΩ</code> defines a variable. Lines below can use it. <code>R_1</code> and <code>R1</code> both show as R with a subscript 1; <code>tau</code>, <code>rho</code>, <code>omega</code>... show as Greek letters.</li>
+          <li><code>V / R_1</code> calculates an expression. Press <b>Steps</b> on a line to see the formula with the numbers plugged in.</li>
           <li><code># text</code> is a note. Text after <code>#</code> on a calculation line is a comment.</li>
           <li>A unit goes straight after a number: <code>10 mA</code>, <code>9.81 m/s^2</code>, <code>30°</code>, <code>20 °C</code>.
             Anywhere else a name is a variable, so <code>V</code>, <code>m</code> or <code>h</code> are fine as variable names.</li>
           <li>Inside a unit, no spaces around <code>*</code> and <code>/</code>: <code>5 km/h</code> is one speed; <code>5 km / h</code> divides by the variable <code>h</code>.</li>
           <li>Convert with <code>to</code>: <code>5 km/h to m/s</code>.</li>
+          <li>Functions: <code>P(V, R) = V^2 / R</code>, then <code>P(12 V, 1 kΩ)</code>.</li>
+          <li>Vectors: <code>[1, 2.2, 4.7] kΩ</code>; ranges <code>0 s:0.5 s:3 s</code> (start:step:end); <code>v[2]</code> picks the 2nd value. Arithmetic works element by element. <code>table(t, V_C(t))</code> shows columns side by side.</li>
+          <li>Solve: <code>solve V^2 / R = 2 W for V</code>, optionally <code>near 5 V</code> as a starting guess. It is solved numerically and finds one solution.</li>
+          <li>Built-in functions: sqrt, abs, sin, cos, tan, asin, acos, atan, atan2, exp, ln, log (base 10), log2, min, max, sum, mean, length, dot, cross, norm, round, floor, ceil.</li>
+          <li>Constants: <code>pi</code>, <code>e</code>, <code>g</code> (9.80665 m/s²), <code>c</code>, <code>eps0</code> or <code>ε0</code>, <code>mu0</code> or <code>µ0</code>, <code>kB</code>, <code>q</code>. A variable with the same name replaces the constant.</li>
           <li>Type <code>u</code> for µ and <code>ohm</code> for Ω if your keyboard lacks them: <code>10 uF</code>, <code>2 kohm</code>.</li>
-          <li>Functions: sqrt, abs, sin, cos, tan, asin, acos, atan, atan2, exp, ln, log (base 10), log2, min, max, round, floor, ceil. Constants: pi, e.</li>
-          <li>Enter adds a line, Backspace on an empty line removes it, ↑/↓ move between lines.</li>
+          <li>Enter adds a line, Backspace at the start of a line joins it to the one above, ↑/↓ move between lines.</li>
         </ul>
       </details>
     </main>
