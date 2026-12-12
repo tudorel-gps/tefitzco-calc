@@ -98,6 +98,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const notebookEl = $('notebook');
 const sigfigsEl = $<HTMLSelectElement>('sigfigs');
 const notationEl = $<HTMLSelectElement>('notation');
+const complexEl = $<HTMLSelectElement>('complex-form');
 const themeEl = $<HTMLSelectElement>('theme');
 const langEl = $<HTMLSelectElement>('lang');
 const examplesEl = $<HTMLSelectElement>('examples');
@@ -411,6 +412,7 @@ function renderDocHead(): void {
     sigfigsEl.value = String(doc.settings.sigFigs);
   }
   notationEl.value = doc.settings.notation;
+  complexEl.value = doc.settings.complex ?? 'rect';
   document.title = doc.title ? `${doc.title} · Tefitzco Calc` : 'Tefitzco Calc';
 }
 
@@ -735,6 +737,10 @@ sigfigsEl.addEventListener('change', () => {
 });
 notationEl.addEventListener('change', () => {
   doc.settings.notation = notationEl.value as Notation;
+  recalc();
+});
+complexEl.addEventListener('change', () => {
+  doc.settings.complex = complexEl.value === 'polar' ? 'polar' : 'rect';
   recalc();
 });
 themeEl.addEventListener('change', () => {

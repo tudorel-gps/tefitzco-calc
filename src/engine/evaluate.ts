@@ -25,10 +25,21 @@ import {
   findDimension,
 } from './units';
 import { rewriteLiterals, UNIT_CALL_PREFIX, type Literal } from './literals';
-import { formatValue } from './format';
+import { formatValue, type ComplexForm } from './format';
 import { CONSTANTS } from './constants';
 import type { DataTable } from './csv';
 import { fitLine } from './fit';
+import {
+  isComplexScalar,
+  tidyComplex,
+  siParts,
+  realPart,
+  imagPart,
+  conjugate,
+  phaseDegrees,
+  fromPolar,
+  isZeroScalar,
+} from './complex';
 
 /** An error meant to be shown to the person as-is. */
 export class CalcError extends Error {}
@@ -63,6 +74,8 @@ export interface Parsed {
   literals: Map<string, Literal>;
   /** Unit text after "to", normalized ("m/s"), if any. */
   target?: string;
+  /** "to polar" or "to rect": how to write a complex result. */
+  form?: ComplexForm;
 }
 
 const MAX_VECTOR = 1000;
@@ -75,25 +88,38 @@ function show(v: Value): string {
 
 export function described(v: Value): string {
   if (isVector(v)) return describeKind(v);
-  return `${isUnit(v) && !isDimensionless(v) ? describeKind(v) : M().plainNumber} (${show(v)})`;
+  const kind = isUnit(v) && !isDimensionless(v) ? describeKind(v) : isComplexScalar(v) ? M().complexNumber : M().plainNumber;
+  return `${kind} (${show(v)})`;
 }
 
 function mapValue(v: Value, f: (s: Scalar) => Scalar): Value {
   return isVector(v) ? v.map(f) : f(v);
 }
 
-/** Units that cancel out become plain numbers (5 V / 2 mV = 2500). */
+/**
+ * Units that cancel out become plain numbers (5 V / 2 mV = 2500), and a
+ * complex result with nothing imaginary left becomes real.
+ */
 function normalize(v: Value): Value {
-  return mapValue(v, (s) => (isUnit(s) && isDimensionless(s) ? s.toSI().toNumber() : s));
+  return mapValue(v, (s) => {
+    const t = tidyComplex(s);
+    if (!isUnit(t) || !isDimensionless(t)) return t;
+    return tidyComplex(t.toSI().toNumeric() as unknown as Scalar);
+  });
 }
 
 function checkFinite(v: Value, what: string): Value {
   for (const s of isVector(v) ? v : [v]) {
-    const n = isUnit(s) ? s.toSI().toNumber() : s;
-    if (Number.isNaN(n)) throw new CalcError(M().noRealResult(what));
-    if (!Number.isFinite(n)) throw new CalcError(M().infinite(what));
+    const { re, im } = siParts(s);
+    if (Number.isNaN(re) || Number.isNaN(im)) throw new CalcError(M().noRealResult(what));
+    if (!Number.isFinite(re) || !Number.isFinite(im)) throw new CalcError(M().infinite(what));
   }
   return v;
+}
+
+/** Stop a complex value where only real numbers make sense (ordering, plotting, fitting). */
+export function realOnly(s: Scalar): void {
+  if (isComplexScalar(s)) throw new CalcError(M().needsReal(show(s)));
 }
 
 function scalarOnly(v: Value, fn: string): Scalar {
@@ -102,12 +128,14 @@ function scalarOnly(v: Value, fn: string): Scalar {
 }
 
 function plainNumber(v: Scalar, fn: string): number {
-  if (!isUnit(v)) return v;
+  realOnly(v);
+  if (!isUnit(v)) return v as number;
   if (isDimensionless(v)) return v.toSI().toNumber();
   throw new CalcError(M().needsPlain(fn, described(v)));
 }
 
 function angleOrNumber(v: Scalar, fn: string): Scalar {
+  realOnly(v);
   if (!isUnit(v)) return v;
   if (isDimensionless(v)) return v.toSI().toNumber();
   if (findDimension(dimsOf(v))?.name === 'angle') return v;
@@ -123,7 +151,8 @@ function sameKind(args: Scalar[], fn: string): void {
 }
 
 export function toSINumber(v: Scalar): number {
-  return isUnit(v) ? v.toSI().toNumber() : v;
+  realOnly(v);
+  return isUnit(v) ? v.toSI().toNumber() : (v as number);
 }
 
 function rad(x: number): Unit {
@@ -152,7 +181,7 @@ function addOrSubtract(op: 'add' | 'subtract', a: Scalar, b: Scalar): Scalar {
     if (bare !== undefined) msg += M().forgotUnit(show(bare));
     throw new CalcError(msg);
   }
-  if (!isUnit(a) && !isUnit(b)) return op === 'add' ? a + b : a - b;
+  if (typeof a === 'number' && typeof b === 'number') return op === 'add' ? a + b : a - b;
   return (op === 'add' ? math.add(a as Unit, b as Unit) : math.subtract(a as Unit, b as Unit)) as Scalar;
 }
 
@@ -164,13 +193,20 @@ function scalarOp(fn: string, op: string, a: Scalar, b: Scalar): Scalar {
     case 'multiply':
       return math.multiply(a as Unit, b as Unit) as Scalar;
     case 'divide':
-      if (toSINumber(b) === 0) throw new CalcError(M().divisionByZero);
+      if (isZeroScalar(b)) throw new CalcError(M().divisionByZero);
       return math.divide(a as Unit, b as Unit) as Scalar;
-    case 'pow':
+    case 'pow': {
       if (isUnit(b) && !isDimensionless(b)) {
         throw new CalcError(M().powerPlain(described(b)));
       }
+      if (isComplexScalar(b)) {
+        // e^(jθ) and the like: a complex power of a plain number.
+        if (isUnit(a) && !isDimensionless(a)) throw new CalcError(M().complexPowerUnit(described(a)));
+        const z = siParts(b);
+        return math.pow(siParts(a).im === 0 ? siParts(a).re : (a as number), math.complex(z.re, z.im)) as Scalar;
+      }
       return math.pow(a as Unit, toSINumber(b)) as Scalar;
+    }
     default:
       throw new CalcError(M().operatorUnsupported(op));
   }
@@ -232,7 +268,11 @@ function vectorArg(v: Value, fn: string): Scalar[] {
 }
 
 export const FUNCTIONS: Record<string, Fn> = {
-  sqrt: each((x) => math.sqrt(x as number) as Scalar),
+  sqrt: each((x) => {
+    // A negative number has no real root; say how to ask for the imaginary one.
+    if (typeof x === 'number' && x < 0) throw new CalcError(`${M().noRealResult(`sqrt(${show(x)})`)}${M().sqrtNegative(show(-x))}`);
+    return math.sqrt(x as number) as Scalar;
+  }),
   abs: each((x) => math.abs(x as number) as Scalar),
   sin: trig((x) => math.sin(x as number) as number),
   cos: trig((x) => math.cos(x as number) as number),
@@ -243,7 +283,7 @@ export const FUNCTIONS: Record<string, Fn> = {
   sinh: real(Math.sinh),
   cosh: real(Math.cosh),
   tanh: real(Math.tanh),
-  exp: real(Math.exp),
+  exp: each((x, n) => (isComplexScalar(x) && !isUnit(x) ? (math.exp(x as number) as Scalar) : Math.exp(plainNumber(x, n)))),
   ln: real(Math.log),
   log: real(Math.log10),
   log10: real(Math.log10),
@@ -289,10 +329,68 @@ export const FUNCTIONS: Record<string, Fn> = {
   },
   norm: (args, name) => {
     arity(name, args, 1);
-    const v = vectorArg(args[0], name);
+    const v = vectorArg(args[0], name).map((x) => math.abs(x as number) as Scalar);
     return math.sqrt(sum(v.map((x) => scalarOp('multiply', '*', x, x)), name) as number) as Scalar;
   },
+
+  // complex numbers and phasors
+  re: each((x) => realPart(x)),
+  im: each((x) => imagPart(x)),
+  conj: each((x) => conjugate(x)),
+  arg: each((x) => math.unit(phaseDegrees(x), 'deg')),
+  phase: each((x) => math.unit(phaseDegrees(x), 'deg')),
+  polar: (args, name) => {
+    arity(name, args, 2);
+    return broadcast(args[0], args[1], (mag, angle) => {
+      realOnly(mag);
+      const a = angleOrNumber(angle, name);
+      return fromPolar(mag, isUnit(a) ? a.toNumber('rad') : (a as number));
+    });
+  },
+  ZL: (args, name) => {
+    arity(name, args, 2);
+    return broadcast(args[0], args[1], (l, f) => reactance(l, f, 'inductance'));
+  },
+  ZC: (args, name) => {
+    arity(name, args, 2);
+    return broadcast(args[0], args[1], (c, f) => reactance(c, f, 'capacitance'));
+  },
+  series: (args, name) => sum(args, name),
+  parallel: (args, name) => {
+    const all = flatten(args, name);
+    sameKind(all, name);
+    // A short (0 Ω) in parallel with anything is a short.
+    const zero = all.find(isZeroScalar);
+    if (zero !== undefined) return zero;
+    const inverse = sum(all.map((z) => scalarOp('divide', '/', 1, z)), name);
+    if (isZeroScalar(inverse)) throw new CalcError(M().parallelInfinite);
+    return scalarOp('divide', '/', 1, inverse);
+  },
 };
+
+/**
+ * ZL(L, f) = jωL and ZC(C, f) = 1/(jωC), with ω = 2πf. The second argument
+ * may be a frequency (Hz) or an angular frequency (rad/s): math.js keeps the
+ * angle in the units, so the two can be told apart.
+ */
+function reactance(part: Scalar, freq: Scalar, kind: 'inductance' | 'capacitance'): Scalar {
+  realOnly(part);
+  realOnly(freq);
+  const partKind = isUnit(part) ? findDimension(dimsOf(part))?.name : 'plain';
+  const freqKind = isUnit(freq) ? findDimension(dimsOf(freq))?.name : 'plain';
+  const plain = partKind === 'plain' && freqKind === 'plain';
+  const okPart = partKind === kind;
+  const okFreq = freqKind === 'frequency' || freqKind === 'angular speed';
+  if (!plain && !(okPart && okFreq)) throw new CalcError(kind === 'inductance' ? M().zlArgs : M().zcArgs);
+  // ω in rad/s; an angle carried in the unit is dropped (Ω, not Ω·rad).
+  const omega = freqKind === 'angular speed' ? (freq as Unit).toNumber('rad/s') : 2 * Math.PI * toSINumber(freq);
+  const p = plain ? (part as number) : toSINumber(part);
+  if (omega === 0 && kind === 'capacitance') throw new CalcError(M().divisionByZero);
+  const x = kind === 'inductance' ? omega * p : -1 / (omega * p);
+  if (!Number.isFinite(x)) throw new CalcError(M().divisionByZero);
+  const z = math.complex(0, x);
+  return plain ? z : (math.unit(z as unknown as number, 'ohm') as Scalar);
+}
 
 // ---- the tree walk ----------------------------------------------------------
 
@@ -474,6 +572,8 @@ export function normalizeName(name: string): string {
   return name.replace(/µ/g, 'μ').replace(/ϵ/g, 'ε');
 }
 
+const FORMS: Record<string, ComplexForm> = { polar: 'polar', rect: 'rect', rectangular: 'rect' };
+
 /** Parse an expression (with an optional "to unit"). Throws CalcError on bad syntax. */
 export function parseExpression(text: string, allowTo = true): Parsed {
   const { expr, target } = allowTo ? splitTo(text) : { expr: text, target: undefined };
@@ -483,8 +583,10 @@ export function parseExpression(text: string, allowTo = true): Parsed {
   try {
     tree = math.parse(normalizeName(rewritten).replace(/[×·]/g, '*').replace(/−/g, '-'));
   } catch (e) {
-    throw new CalcError(syntaxMessage(e));
+    throw new CalcError(rewritten.includes('∠') ? M().phasorSyntax : syntaxMessage(e));
   }
+  const form = target === undefined ? undefined : FORMS[target.trim().toLowerCase()];
+  if (form) return { tree, literals, form };
   let unitText: string | undefined;
   if (target !== undefined) {
     unitText = normalizeUnitText(target).replace(/\s+/g, '');
@@ -503,6 +605,8 @@ export interface Evaluated {
   target?: string;
   /** The expression is a single literal, e.g. "4.7 kΩ": show it as typed. */
   isLiteral: boolean;
+  /** "to polar" / "to rect". */
+  form?: ComplexForm;
 }
 
 function convert(v: Scalar, unitText: string): Scalar {
@@ -521,6 +625,7 @@ function convert(v: Scalar, unitText: string): Scalar {
 export function evaluateParsed(p: Parsed, ctx: EvalContext): Evaluated {
   let value = walk(p.tree, { ctx, literals: p.literals });
   const isLiteral = p.tree.type === 'SymbolNode' && p.literals.has((p.tree as unknown as { name: string }).name);
+  if (p.form) return { value, isLiteral: false, form: p.form };
   if (p.target === undefined) {
     // "[10, 20] km/h" is shown in the unit it was typed in.
     const fnName = p.tree.type === 'FunctionNode' ? (p.tree as unknown as { fn: { name?: string } }).fn.name : undefined;

@@ -27,6 +27,7 @@ import {
   namesUsed,
   normalizeName,
 } from './evaluate';
+import { isComplexScalar } from './complex';
 import { DEFAULT_SETTINGS, formatColumn, formatValue, unitTex, valueTex, type FormatSettings } from './format';
 import { exprTex, nameTex, nodeTex } from './tex';
 import { solveEquation } from './solve';
@@ -141,7 +142,7 @@ function splitArgs(text: string): string[] {
 /** A plain number or a typed literal: showing "= result" after it would only repeat it. */
 function isSelfEvident(p: Parsed, ev: Evaluated): boolean {
   if (ev.target) return false;
-  if (ev.isLiteral) return true;
+  if (ev.isLiteral) return !isComplexScalar(ev.value); // 5∠30° V = (4.33 + 2.5j) V is worth showing
   let t: MathNode = p.tree;
   if (t.type === 'OperatorNode' && (t as unknown as { fn: string }).fn === 'unaryMinus') t = (t as unknown as { args: MathNode[] }).args[0];
   return t.type === 'ConstantNode';
@@ -313,8 +314,9 @@ function evaluateLines(
           result.tex = `${lead}${formula}`;
           const ev = evaluateParsed(p, ctx);
           result.value = ev.value;
-          result.display = formatValue(ev.value, settings, { target: ev.target, asEntered: ev.isLiteral });
-          const answer = valueTex(ev.value, settings, { target: ev.target, asEntered: ev.isLiteral });
+          const shown = { target: ev.target, asEntered: ev.isLiteral, form: ev.form };
+          result.display = formatValue(ev.value, settings, shown);
+          const answer = valueTex(ev.value, settings, shown);
           if (!isSelfEvident(p, ev) && answer !== formula) result.tex = `${lead}${formula} = ${answer}`;
           // The worked step: the same formula with the values plugged in.
           const substituted = exprTex(p, {

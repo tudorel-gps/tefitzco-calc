@@ -16,7 +16,7 @@
 import { M } from './messages';
 import type { MathNode } from 'mathjs';
 import { math, type Scalar, type Value, isUnit, isVector, dimsOf, findDimension } from './units';
-import { CalcError, evaluateParsed, parseExpression, described, type EvalContext } from './evaluate';
+import { CalcError, evaluateParsed, parseExpression, described, realOnly, type EvalContext } from './evaluate';
 import { axisUnit, niceTicks, tickLabels, unitLabel } from './axis';
 import { fitLine, fitLineNumbers, formatUncertain } from './fit';
 import { formatNumber, formatValue, type FormatSettings } from './format';
@@ -157,8 +157,10 @@ function samples(from: Scalar, to: Scalar, name: string): Scalar[] {
   if (isUnit(from) !== isUnit(to) || (isUnit(from) && isUnit(to) && !from.equalBase(to))) {
     throw new CalcError(M().rangeKinds(name, described(from), described(to)));
   }
+  realOnly(from);
+  realOnly(to);
   const unit = isUnit(from) ? from.formatUnits() : '';
-  const a = isUnit(from) ? from.toNumber(unit) : from;
+  const a = isUnit(from) ? from.toNumber(unit) : (from as number);
   const b = isUnit(to) ? to.toNumber(unit) : (to as number);
   if (a === b) throw new CalcError(M().rangeSame(name));
   return Array.from({ length: SAMPLES }, (_, i) => {

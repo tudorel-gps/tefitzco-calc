@@ -7,10 +7,11 @@
 
 import type { MathNode } from 'mathjs';
 import type { Literal } from './literals';
-import { UNIT_CALL_PREFIX } from './literals';
+import { UNIT_CALL_PREFIX, typedNumberTex } from './literals';
 import { type Value, isUnit, isVector, prettyUnitText } from './units';
 import { type FormatSettings, DEFAULT_SETTINGS, unitTex, valueTex, numberParts } from './format';
 import { CONSTANTS } from './constants';
+import { isComplexScalar } from './complex';
 import type { Parsed } from './evaluate';
 
 export interface TexOptions {
@@ -81,14 +82,10 @@ export function nameTex(name: string): string {
 
 // ---- numbers and literals ------------------------------------------------------
 
-/** LaTeX for a number as typed: "4.7" stays, "1e-12" becomes 1\times 10^{-12}. */
-export function typedNumberTex(text: string): string {
-  const m = /^([^eE]*)[eE]([+-]?\d+)$/.exec(text);
-  if (!m) return text;
-  return `${m[1]}\\times 10^{${Number(m[2])}}`;
-}
+export { typedNumberTex };
 
 function literalTex(lit: Literal): string {
+  if (lit.tex) return lit.tex;
   const unit = prettyUnitText(lit.unitText);
   const u = unit === '°' ? '^{\\circ}' : `\\,${unitTex(unit)}`;
   return `${typedNumberTex(lit.numberText)}${u}`;
@@ -114,9 +111,10 @@ const FUNCTION_TEX: Record<string, string> = {
   sin: '\\sin', cos: '\\cos', tan: '\\tan', asin: '\\arcsin', acos: '\\arccos', atan: '\\arctan',
   sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh', ln: '\\ln', log: '\\log_{10}', log10: '\\log_{10}',
   log2: '\\log_{2}', min: '\\min', max: '\\max',
+  arg: '\\arg', phase: '\\arg', re: '\\operatorname{Re}', im: '\\operatorname{Im}', ZL: '\\operatorname{ZL}', ZC: '\\operatorname{ZC}',
 };
 
-const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2', 'slope', 'intercept']);
+const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2', 'slope', 'intercept', 'polar', 'series']);
 
 function paren(t: T): string {
   return `\\left(${t.tex}\\right)`;
@@ -133,7 +131,13 @@ function unwrap(node: MathNode): MathNode {
 
 function valuePrec(v: Value, tex: string): number {
   if (isVector(v)) return ATOM;
-  const n = isUnit(v) ? v.toNumber() : v;
+  // "3 + 4j" needs brackets inside a product; "(3 + 4j) Ω", "5∠30°" and "4j" don't.
+  if (isComplexScalar(v)) {
+    if (tex.startsWith('-')) return ADD;
+    if (tex.includes('\\angle')) return MUL;
+    return tex.startsWith('\\left(') || !/.[+-]/.test(tex) ? MUL : ADD;
+  }
+  const n = isUnit(v) ? v.toNumber() : (v as number);
   if (n < 0 || tex.startsWith('-')) return ADD;
   if (isUnit(v) || tex.includes('\\times')) return MUL;
   return ATOM;
@@ -203,6 +207,7 @@ class TexWriter {
       return { tex, prec: valuePrec(v, tex), sub: true };
     }
     const c = CONSTANTS[name];
+    if (name === 'j' && c) return { tex: c.tex, prec: ATOM }; // the imaginary unit, upright
     return { tex: c && !/^[A-Za-z]$/.test(name) ? c.tex : nameTex(name), prec: ATOM };
   }
 
@@ -282,6 +287,12 @@ class TexWriter {
         return { tex: `\\left\\lceil ${list}\\right\\rceil`, prec: ATOM };
       case 'exp':
         return { tex: `e^{${this.exponent(args[0]).tex}}`, prec: POW };
+      case 'conj':
+        return { tex: `\\overline{${list}}`, prec: ATOM };
+      case 'parallel':
+        // Z₁ ∥ Z₂: the usual way to write impedances in parallel.
+        if (args.length > 1) return { tex: args.map((x) => wrapIf(this.node(x), this.node(x).prec <= ADD)).join(' \\parallel '), prec: ADD };
+        break;
     }
     const head = FUNCTION_TEX[name] ?? (OPERATOR_NAMES.has(name) ? `\\operatorname{${name}}` : nameTex(name));
     return { tex: `${head}\\left(${list}\\right)`, prec: ATOM };

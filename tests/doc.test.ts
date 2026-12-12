@@ -5,7 +5,7 @@ const doc: NotebookDoc = {
   title: 'Divizor de tensiune — lab 2',
   author: 'Ana Pop',
   date: '2026-12-12',
-  settings: { sigFigs: 5, notation: 'engineering' },
+  settings: { sigFigs: 5, notation: 'engineering', complex: 'polar' },
   lines: ['# Ohm', 'R = 4.7 kΩ', 'm = csv', 'plot m.V vs m.I'],
   steps: [false, true, false, false],
   data: [null, null, 'I [mA],V [V]\n0,0\n1,4.7', null],
@@ -49,13 +49,13 @@ describe('notebook files', () => {
     const d = fromJson({ format: 'tefitzco-calc', version: 1, lines: ['a = 1', 'a * 2'] });
     expect(d.lines).toEqual(['a = 1', 'a * 2']);
     expect(d.steps).toEqual([false, false]);
-    expect(d.settings).toEqual({ sigFigs: 4, notation: 'auto' });
+    expect(d.settings).toEqual({ sigFigs: 4, notation: 'auto', complex: 'rect' });
     expect(d.title).toBe('');
   });
 
   it('repairs bad settings, dates and line breaks instead of failing', () => {
-    const d = fromJson({ format: 'tefitzco-calc', version: 1, date: 'tomorrow', settings: { sigFigs: 99, notation: 'x' }, lines: [{ text: 'a\nb' }] });
-    expect(d.settings).toEqual({ sigFigs: 4, notation: 'auto' });
+    const d = fromJson({ format: 'tefitzco-calc', version: 1, date: 'tomorrow', settings: { sigFigs: 99, notation: 'x', complex: 'cartesian' }, lines: [{ text: 'a\nb' }] });
+    expect(d.settings).toEqual({ sigFigs: 4, notation: 'auto', complex: 'rect' });
     expect(d.date).toBe('');
     expect(d.lines).toEqual(['a b']);
   });

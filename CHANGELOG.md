@@ -13,6 +13,11 @@ uses [Semantic Versioning](https://semver.org/).
 - Continuous integration (lint, tests, production build) on every push and
   pull request; oxlint.
 - `AGENTS.md` (rules for AI coding agents) and `docs/ECOSYSTEM.md`.
+- Complex numbers and phasors: `j`, `4j Ω`, `(3 + 4j) Ω`, `5∠30° V`,
+  `polar()`, `abs`, `arg`/`phase`, `re`, `im`, `conj`, complex `exp`;
+  impedances `ZL(L, f)` and `ZC(C, f)`; `series()` and `parallel()`;
+  rectangular or polar display (setting, or `to polar` / `to rect` on a
+  line); new example "AC circuit with phasors".
 
 ## [0.1.0] - 2026-12-12
 

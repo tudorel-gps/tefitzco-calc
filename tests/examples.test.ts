@@ -18,6 +18,46 @@ function run(id: string, lang: Lang = 'en') {
   return { d, results, at };
 }
 
+describe('AC circuit with phasors', () => {
+  // V_s = 10∠0° V, f = 1 kHz, R = 100 Ω, L = 10 mH, C = 1 µF.
+  // X_L = 2π·1000·0.01 = 62.832 Ω; X_C = 1/(2π·1000·10⁻⁶) = 159.155 Ω.
+  // Z = 100 + j(62.832 − 159.155) = 100 − 96.323j Ω;
+  // |Z| = √(100² + 96.323²) = √19278 = 138.84 Ω; ∠Z = −atan(0.96323) = −43.93°.
+  const { at } = run('ac');
+
+  it('impedances', () => {
+    expect(at('Z_L = ZL(L, f)').display).toBe('62.83j Ω');
+    expect(at('Z_C = ZC(C, f)').display).toBe('-159.2j Ω');
+    expect(at('Z = R + Z_L + Z_C').display).toBe('(100 - 96.32j) Ω');
+    expect(at('Z to polar').display).toBe('138.8∠-43.93° Ω');
+  });
+
+  it('current I = 10 V / 138.84 Ω = 72.02 mA at +43.93°', () => {
+    expect(at('I to polar').display).toBe('72.02∠43.93° mA');
+  });
+
+  it('|V_C| = 72.02 mA · 159.155 Ω = 11.46 V, more than the source', () => {
+    expect(at('abs(V_C)  # more than the 10 V of the source').display).toBe('11.46 V');
+  });
+
+  it('P = |I|² R = 0.07202² · 100 = 0.5187 W; S = V·conj(I) has P as its real part', () => {
+    expect(at('P = abs(I)^2 * R').display).toBe('518.7 mW');
+    expect(at('S = V_s * conj(I)').display).toBe('(518.7 - 499.6j) mW');
+  });
+
+  it('f_0 = 1/(2π√(LC)) = 1/(2π·10⁻⁴ s) = 1591.5 Hz', () => {
+    expect(at('f_0 = 1 / (2 * pi * sqrt(L * C))').display).toBe('1.592 kHz');
+  });
+
+  it('the plot of |I| over frequency peaks at 10 V / 100 Ω = 100 mA near f_0', () => {
+    const p = at('plot I_m(f) for f = 200 Hz to 5 kHz').plot!;
+    const ys = p.series[0].y.filter(Number.isFinite);
+    expect(p.y.unit).toBe('mA');
+    expect(Math.max(...ys)).toBeGreaterThan(99);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100.0001);
+  });
+});
+
 describe('every example', () => {
   for (const ex of EXAMPLES) {
     for (const lang of ['en', 'ro'] as Lang[]) {

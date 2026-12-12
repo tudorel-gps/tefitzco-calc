@@ -1,8 +1,8 @@
 # Tefitzco Calc: development notes
 
 A free, open-source (MIT) engineering calculation notebook with units, for
-students. Static site, no backend, no accounts, no tracking. Target hosting:
-Cloudflare Pages at calc.tefitzco.com.
+students. Static site, no backend, no accounts, no tracking. Hosted on
+Cloudflare Pages at https://calc.tefitzco.com.
 
 ## Status
 
@@ -20,14 +20,25 @@ Cloudflare Pages at calc.tefitzco.com.
   in Romanian, the GitHub link in one constant, README completed (local
   run, link setting, untested areas, deploy to calc.tefitzco.com). All
   tests and the production build pass. The repository is public at
-  https://github.com/tudorel-gps/tefitzco-calc. Not yet deployed to
-  Cloudflare Pages.
+  https://github.com/tudorel-gps/tefitzco-calc, deployed on Cloudflare
+  Pages at https://calc.tefitzco.com.
 - **Open-source foundations** (done, 2026-12-12): README for newcomers,
   CONTRIBUTING, CODE_OF_CONDUCT (Contributor Covenant 2.1), SECURITY,
   CHANGELOG (0.1.0), issue forms (bug, wrong calculation result, feature),
   PR checklist, FUNDING.yml placeholders, CI (lint, tests, build) with
   oxlint as the linter, AGENTS.md, docs/ECOSYSTEM.md. The shared skeleton
   for future tools is the separate `tool-template` repository.
+- **Stage 5, tools for engineering students** (in progress, from
+  2026-12-12), in this order, each committed and pushed when done:
+  1. Complex numbers and phasors (done).
+  2. Uncertainty propagation.
+  3. Solving: linear systems, matrices.
+  4. Numerical tools: integral, derivative, interpolation, min/max,
+     statistics.
+  5. Library of electronics formulas and templates.
+  6. Notebook comfort: autocomplete, undo/redo, sections, table of
+     contents, print layout.
+  7. PWA: installable, works offline.
 
 ### What exists
 
@@ -267,6 +278,49 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
 - The typeset formula is still shown when the line has an error (only the
   result is missing), so the person can see how their input was read.
 
+### Complex numbers and phasors (Stage 5)
+
+- **j, not i**, is the imaginary unit, as in electrical engineering, so
+  that `i` stays free for currents. `j` is a constant like `e` or `g`: a
+  variable called `j` replaces it, but a number with j straight after it
+  (`2j`) is always imaginary.
+- **Values**: a complex number is a math.js `Complex`; a complex quantity
+  is a math.js `Unit` whose value is a `Complex` (math.js supports this:
+  arithmetic, `to`, prefixes all work). `Scalar` is now
+  `number | Complex | Unit`. `src/engine/complex.ts` holds the helpers.
+- **Input**: `4j`, `4j Ω`, `2 + 3j`; a unit after brackets that hold only
+  numbers and j, `(3 + 4j) Ω` (other brackets followed by a name keep
+  meaning multiplication by a variable, so `(a + 1) m` with a variable `m`
+  is unchanged); phasors `5∠30° V` or `5 V∠30°`. The angle **must** carry
+  its unit (° or rad): a bare `5∠30` is refused with a hint, rather than
+  guessing degrees. `polar(magnitude, angle)` does the same for values in
+  variables (a plain-number angle there is radians, like `sin`).
+- **Tidying**: a part smaller than 10⁻¹² of the magnitude is rounding noise
+  and is set to 0 (cos 90°), and a complex result with no imaginary part
+  left becomes real again: (1 + 2j)(1 − 2j) = 5, not 5 + 0j.
+- **Display**: rectangular `(3 + 4j) Ω` or polar `5∠53.13° Ω`, chosen in
+  Settings (saved in the notebook file and share links as
+  `settings.complex`), or per line with `to polar` / `to rect`. The unit
+  and prefix are chosen from the magnitude; each part gets the significant
+  figures. Polar angles are in degrees, between −180° and 180°.
+- **Functions**: `abs`, `arg` (alias `phase`, in degrees), `re`, `im`,
+  `conj` (units kept), `polar`, `exp` of a complex number (Euler),
+  `ZL(L, f)` = jωL and `ZC(C, f)` = 1/(jωC) with ω = 2πf. Because math.js
+  keeps the angle as a dimension, `rad/s` and `Hz` can be told apart, so a
+  second argument in rad/s is used as ω directly. `series(...)` adds,
+  `parallel(...)` returns 1/Σ(1/Zᵢ) (a 0 Ω short wins; works for plain
+  resistors too, and takes a vector).
+- **Real-only places** refuse complex values with one message that names
+  abs/arg/re/im: ordering (min, max, ranges), sin/cos/ln and other real
+  functions, plots, fits, the solver. `sqrt` of a negative real number
+  stays an error (usually a mistake in a formula) but says how to get the
+  imaginary root: `j*sqrt(4)`.
+- **TeX**: `4\mathrm{j}`, `\left(3 + 4\mathrm{j}\right)\,\mathrm{\Omega}`,
+  `5\angle {30}^{\circ}` (braces so that ∠−45° keeps a sign, not a
+  minus), `\overline{V}` for conj, `\operatorname{Re}`, `\arg`,
+  `Z_1 \parallel Z_2` for parallel. `ZL`/`ZC` are typeset as operator
+  names, not as Z_L, which would look like a variable.
+
 ### Vectors, tables and functions
 
 - Vectors are one-dimensional and arithmetic is **element by element**,
@@ -445,6 +499,13 @@ left − right = 0:
 - Torque and energy share a dimension, so `N*m` results show as `J`; use
   `to N*m` to show it the other way.
 - Frequency and `1/s` are not told apart (both show as Hz).
+- Complex numbers: apparent and reactive power show in W (VA and var are
+  the same dimension); `ZL(L, w)` with `w = 2*pi*f` computed in the
+  notebook is read as a frequency in Hz (it has no rad in its unit), so it
+  is 2π too large: pass `f`, or a value in rad/s. `dot()` does not
+  conjugate. Trigonometric and logarithmic functions of complex numbers
+  are not supported. `∠` is hard to type on most keyboards (copy it, or
+  use `polar()`).
 - `°C` arithmetic follows math.js: `20 °C + 5 °C = 25 °C` treats the second
   value as a difference. There is no separate "temperature difference" unit.
 - `5 m/t`, with no spaces, reads `t` as tonne. Spaces around `/` mean the
@@ -527,13 +588,13 @@ left − right = 0:
 - **Languages**: translate the remaining English engine output (axis
   labels, fit notes, "solved numerically"); let Romanian users type
   decimal commas.
-- **More maths**: matrices, systems of equations, complex numbers (AC
-  circuits), all roots of a polynomial.
+- **More maths**: matrices, systems of equations, all roots of a
+  polynomial.
+- **Complex numbers, next**: a `||` operator for parallel; an easier way
+  to type ∠ (autocomplete, Stage 5 step 6); complex roots from the solver;
+  Bode plots (log axes, magnitude in dB and phase).
 - **Plots**: log axes (Bode plots), a second plot type for bars or
   histograms, error bars from CSV columns, weighted and polynomial fits,
   zoom and pan, choosing the axis unit (`plot ... in ms`).
 - **Display**: per-line "show in" unit preference, a temperature difference
   unit, choosing whether angles count as dimensionless.
-- **Deployment**: create the Cloudflare Pages project (the repository is
-  https://github.com/tudorel-gps/tefitzco-calc; its URL is `REPO_URL` in
-  `src/site.ts`).

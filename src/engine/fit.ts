@@ -79,7 +79,7 @@ function siOne(v: Scalar): Scalar {
 }
 
 function times(k: number, one: Scalar): Scalar {
-  return isUnit(one) ? (math.multiply(one, k) as Unit) : k * one;
+  return isUnit(one) ? (math.multiply(one, k) as Unit) : k * (one as number);
 }
 
 /** Plain numbers when the units cancel (V/V). */
@@ -116,7 +116,7 @@ export function fitLine(xs: Scalar[], ys: Scalar[]): LineFit {
  */
 export function formatUncertain(v: Scalar, u: Scalar | undefined, settings: FormatSettings): string {
   const unit = isUnit(v) ? commonUnit([v], { ...settings, notation: 'auto' }) ?? '' : '';
-  const num = (s: Scalar) => (isUnit(s) ? (unit ? s.toNumber(unit) : s.toSI().toNumber()) : s);
+  const num = (s: Scalar): number => (isUnit(s) ? (unit ? s.toNumber(unit) : s.toSI().toNumber()) : (s as number));
   const x = num(v);
   const pretty = unit ? prettyUnitText(unit) : '';
   const withUnit = (body: string, grouped: boolean) =>

@@ -34,4 +34,5 @@ export const CONSTANTS: Record<string, Constant> = {
   mu0: MU0,
   kB: c(1.380649e-23, 'J/K', 'k_{\\mathrm{B}}', 'Boltzmann constant (exact)'),
   q: c(1.602176634e-19, 'C', 'q', 'elementary charge (exact)'),
+  j: { value: math.complex(0, 1), tex: '\\mathrm{j}', description: 'imaginary unit (j² = −1)', substitute: false },
 };

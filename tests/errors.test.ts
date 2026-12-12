@@ -86,7 +86,7 @@ describe('other errors', () => {
   });
 
   it('square root of a negative number', () => {
-    expect(errorOf(['sqrt(-4)'])).toBe('sqrt(-4) has no real-number result.');
+    expect(errorOf(['sqrt(-4)'])).toBe('sqrt(-4) has no real-number result. For the imaginary root, write j*sqrt(4).');
   });
 
   it('syntax errors', () => {

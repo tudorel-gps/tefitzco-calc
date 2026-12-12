@@ -5,11 +5,11 @@
 //   {
 //     "format": "tefitzco-calc", "version": 1,
 //     "title": "...", "author": "...", "date": "2026-12-12",
-//     "settings": { "sigFigs": 4, "notation": "auto" },
+//     "settings": { "sigFigs": 4, "notation": "auto", "complex": "rect" },
 //     "lines": [ { "text": "R = 4.7 kΩ", "steps": true }, { "text": "m = csv", "csv": "..." } ]
 //   }
 
-import { DEFAULT_SETTINGS, type FormatSettings, type Notation } from './engine';
+import { DEFAULT_SETTINGS, type FormatSettings, type Notation, type ComplexForm } from './engine';
 
 export const FORMAT = 'tefitzco-calc';
 export const VERSION = 1;
@@ -114,8 +114,9 @@ export function fromJson(value: unknown): NotebookDoc {
   const s = (typeof o.settings === 'object' && o.settings !== null ? o.settings : {}) as Record<string, unknown>;
   const sig = typeof s.sigFigs === 'number' && s.sigFigs >= 1 && s.sigFigs <= 15 ? Math.round(s.sigFigs) : DEFAULT_SETTINGS.sigFigs;
   const notation = NOTATIONS.includes(s.notation as Notation) ? (s.notation as Notation) : DEFAULT_SETTINGS.notation;
+  const complex: ComplexForm = s.complex === 'polar' ? 'polar' : 'rect';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(str(o.date)) ? str(o.date) : '';
-  return { title: str(o.title), author: str(o.author), date, settings: { sigFigs: sig, notation }, lines, steps, data };
+  return { title: str(o.title), author: str(o.author), date, settings: { sigFigs: sig, notation, complex }, lines, steps, data };
 }
 
 /** Read the text of a notebook file. */

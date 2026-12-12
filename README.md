@@ -5,7 +5,7 @@
 [![CI](https://github.com/tudorel-gps/tefitzco-calc/actions/workflows/ci.yml/badge.svg)](https://github.com/tudorel-gps/tefitzco-calc/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Live demo: **https://calc.tefitzco.com** *(not deployed yet)*
+Live: **https://calc.tefitzco.com**
 
 <!-- Screenshots: add the files to docs/screenshots/ and remove this comment.
 ![A notebook with typeset results and a plot](docs/screenshots/notebook-light.png)
@@ -39,6 +39,9 @@ is the first tool of the planned Tefitzco family (see
   formula with the numbers plugged in.
 - **Functions, vectors, tables**: `f(x) = ...`, `[1, 2.2, 4.7] kΩ`, ranges
   such as `0 s:0.5 s:3 s`, `table(t, V(t))`.
+- **Complex numbers and phasors** for AC circuits: `Z = (3 + 4j) Ω`,
+  `V = 5∠30° V`, `ZL(10 mH, 1 kHz)`, `parallel(Z1, Z2)`, magnitude and
+  phase, results in rectangular or polar form.
 - **Solve**: `solve V_C(t) = 0.9 * V_s for t` finds the value numerically.
 - **Plots**: `plot V_C(t) for t = 0 to 2.5 s`, data against data, straight
   line fits with uncertainties, and export to SVG or PNG.
@@ -47,7 +50,8 @@ is the first tool of the planned Tefitzco family (see
 - **Notebooks**: autosaved in this browser; save and open `.tcalc.json`
   files; share a link that contains the whole notebook (nothing is
   uploaded); print or save as PDF for a clean report; export to Markdown.
-- **Example notebooks**: voltage divider, RC circuit, resistor power rating,
+- **Example notebooks**: voltage divider, RC circuit, AC circuit with
+  phasors, resistor power rating,
   beam deflection, unit conversions, each checked against hand calculations.
 - **English and Romanian** interface and error messages, light and dark
   themes, keyboard shortcuts, screen-reader labels.
@@ -55,7 +59,7 @@ is the first tool of the planned Tefitzco family (see
 
 ## Quick start
 
-Use it online at https://calc.tefitzco.com *(once deployed)*, or run it
+Use it online at https://calc.tefitzco.com, or run it
 locally. You need [Node.js](https://nodejs.org/) 20 or newer.
 
 ```
@@ -210,6 +214,8 @@ Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris 
 într-un calcul pe hârtie. Interfața și mesajele de eroare sunt în română și
 în engleză; cuvintele cheie (`to`, `solve`, `plot`, `for`) rămân în engleză.
 
+- Numere complexe și fazori pentru circuite de curent alternativ:
+  `Z = (3 + 4j) Ω`, `V = 5∠30° V`, `ZL(10 mH, 1 kHz)`, `parallel(Z1, Z2)`.
 - Fără cont, fără cookie-uri, fără urmărire: caietele rămân în browserul
   dumneavoastră și în fișierele pe care le salvați.
 - Pornire locală: `npm install`, apoi `npm run dev`.

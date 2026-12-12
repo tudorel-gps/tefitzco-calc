@@ -9,7 +9,7 @@
 import { M } from './messages';
 import { type Scalar, isUnit, dimsOf, sameDims, describeKind, prettyUnitText, superscript } from './units';
 import { commonUnit } from './format';
-import { CalcError } from './evaluate';
+import { CalcError, realOnly } from './evaluate';
 
 export interface Ticks {
   /** Tick positions, ascending. */
@@ -102,7 +102,10 @@ export function axisUnit(values: Scalar[], what: string): AxisUnit {
   }
   // Axes always use SI prefixes, whatever the notation setting.
   const unit = isUnit(first) ? commonUnit(finite.length ? finite : [first], { sigFigs: 3, notation: 'auto' }) ?? '' : '';
-  const raw = (v: Scalar): number => (isUnit(v) ? (unit ? v.toNumber(unit) : v.toSI().toNumber()) : v);
+  const raw = (v: Scalar): number => {
+    realOnly(v);
+    return isUnit(v) ? (unit ? v.toNumber(unit) : v.toSI().toNumber()) : (v as number);
+  };
   const largest = Math.max(0, ...finite.map((v) => Math.abs(raw(v))));
   let exponent = 0;
   if (largest > 0 && (largest >= 1e4 || largest < 1e-2)) exponent = Math.floor(Math.log10(largest) / 3) * 3;

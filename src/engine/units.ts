@@ -3,12 +3,12 @@
 // vectors. Everything about how units are *written* and *shown* lives here.
 
 import { M } from './messages';
-import { create, all, type Unit } from 'mathjs';
+import { create, all, type Unit, type Complex } from 'mathjs';
 
 export const math = create(all, { predictable: true });
 
 /** A single number or quantity. */
-export type Scalar = number | Unit;
+export type Scalar = number | Complex | Unit;
 /** What a line or name can hold: a scalar or a vector (list) of scalars. */
 export type Value = Scalar | Scalar[];
 

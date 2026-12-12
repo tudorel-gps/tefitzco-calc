@@ -1,7 +1,9 @@
 // Turning values into text: significant figures, notation, and picking a
 // sensible unit to show a result in.
 
-import type { Unit } from 'mathjs';
+import type { Complex, Unit } from 'mathjs';
+import { math } from './units';
+import { isComplexScalar, siParts } from './complex';
 import {
   type Scalar,
   type Value,
@@ -18,6 +20,8 @@ import {
 } from './units';
 
 export type Notation = 'auto' | 'engineering' | 'scientific';
+/** How complex results are written: 3 + 4j (rectangular) or 5∠53.13° (polar). */
+export type ComplexForm = 'rect' | 'polar';
 
 export interface FormatSettings {
   /** Significant figures shown (1–15). */
@@ -28,9 +32,11 @@ export interface FormatSettings {
    * scientific: unprefixed unit, one digit before the point (1.064×10⁻³ A).
    */
   notation: Notation;
+  /** Complex results: rectangular (default) or polar. */
+  complex?: ComplexForm;
 }
 
-export const DEFAULT_SETTINGS: FormatSettings = { sigFigs: 4, notation: 'auto' };
+export const DEFAULT_SETTINGS: FormatSettings = { sigFigs: 4, notation: 'auto', complex: 'rect' };
 
 const PREFIXES: Record<number, string> = {
   [-15]: 'f', [-12]: 'p', [-9]: 'n', [-6]: 'u', [-3]: 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T',
@@ -95,6 +101,8 @@ export interface FormatOptions {
   target?: string;
   /** Show the value in the units it was typed in (a plain literal like 4.7 kΩ). */
   asEntered?: boolean;
+  /** "to polar" / "to rect" on the line: overrides the setting. */
+  form?: ComplexForm;
 }
 
 function join(num: string, unit: string): string {
@@ -128,7 +136,7 @@ interface Choice {
 
 /** Decide which number and unit to show a scalar in. */
 function choose(v: Scalar, settings: FormatSettings, opts: FormatOptions): Choice {
-  if (!isUnit(v)) return { x: v, unit: '' };
+  if (!isUnit(v)) return { x: v as number, unit: '' };
   if (opts.target) return { x: v.toNumber(opts.target), unit: prettyUnitText(opts.target), mathUnit: opts.target };
   if (isDimensionless(v)) return { x: siValue(v), unit: '' };
 
@@ -180,7 +188,7 @@ function shownItems<T>(items: T[]): (T | undefined)[] {
  * its largest element: [0, 1, 2] ms rather than [0 s, 1 ms, 2 ms].
  */
 export function commonUnit(items: Scalar[], settings: FormatSettings = DEFAULT_SETTINGS): string | undefined {
-  if (!items.length || !items.every(isUnit)) return undefined;
+  if (!items.length || !items.every(isUnit) || items.some(isComplexScalar)) return undefined;
   const dims = dimsOf(items[0]);
   if (!items.every((s) => sameDims(dimsOf(s), dims))) return undefined;
   const largest = items.reduce((a, b) => (Math.abs((b as Unit).toSI().toNumber()) > Math.abs((a as Unit).toSI().toNumber()) ? b : a));
@@ -204,8 +212,73 @@ export function formatColumn(items: Scalar[], settings: FormatSettings = DEFAULT
   return { unit: prettyUnitText(unit), values, cells: values.map((x) => formatNumber(x, settings)) };
 }
 
+// ---- complex values ----------------------------------------------------------
+
+interface ComplexChoice {
+  re: number;
+  im: number;
+  /** Pretty unit text, '' for a plain complex number. */
+  unit: string;
+}
+
+/** The parts of a complex value in the unit to show it in, chosen from its magnitude. */
+function chooseComplex(v: Scalar, settings: FormatSettings, opts: FormatOptions): ComplexChoice {
+  if (!isUnit(v)) return { ...siParts(v), unit: '' };
+  const inUnit = (unit: string) => {
+    const z = v.to(unit).toNumeric() as unknown as Complex | number;
+    return typeof z === 'number' ? { re: z, im: 0 } : { re: z.re, im: z.im };
+  };
+  if (opts.target) return { ...inUnit(opts.target), unit: prettyUnitText(opts.target) };
+  const c = choose(math.abs(v as unknown as number) as unknown as Unit, settings, {});
+  if (c.mathUnit) return { ...inUnit(c.mathUnit), unit: c.unit };
+  return { ...siParts(v), unit: c.unit };
+}
+
+function complexForm(settings: FormatSettings, opts: FormatOptions): ComplexForm {
+  return opts.form ?? settings.complex ?? 'rect';
+}
+
+/** Angles of phasors are shown in degrees, with no power of ten. */
+function angleSettings(settings: FormatSettings): FormatSettings {
+  return { ...settings, notation: 'auto' };
+}
+
+function polarParts(c: ComplexChoice): { mag: number; deg: number } {
+  return { mag: Math.hypot(c.re, c.im), deg: (Math.atan2(c.im, c.re) * 180) / Math.PI };
+}
+
+function complexText(v: Scalar, settings: FormatSettings, opts: FormatOptions): string {
+  const c = chooseComplex(v, settings, opts);
+  if (complexForm(settings, opts) === 'polar') {
+    const { mag, deg } = polarParts(c);
+    return join(`${formatNumber(mag, settings)}∠${formatNumber(deg, angleSettings(settings))}°`, c.unit);
+  }
+  const im = `${formatNumber(Math.abs(c.im), settings)}j`;
+  if (c.re === 0) return join(c.im < 0 ? `-${im}` : im, c.unit);
+  const body = `${formatNumber(c.re, settings)} ${c.im < 0 ? '-' : '+'} ${im}`;
+  return c.unit ? `(${body}) ${c.unit}` : body;
+}
+
+function complexTex(v: Scalar, settings: FormatSettings, opts: FormatOptions): string {
+  const c = chooseComplex(v, settings, opts);
+  const unit = c.unit ? (c.unit === '°' ? '^{\\circ}' : `\\,${unitTex(c.unit)}`) : '';
+  if (complexForm(settings, opts) === 'polar') {
+    const { mag, deg } = polarParts(c);
+    // Braces keep a minus sign in "∠−45°" a sign, not a subtraction.
+    return `${numberTex(mag, settings)}\\angle {${numberTex(deg, angleSettings(settings))}}^{\\circ}${unit}`;
+  }
+  const im = `${numberTex(Math.abs(c.im), settings)}\\mathrm{j}`;
+  if (c.re === 0) return `${c.im < 0 ? '-' : ''}${im}${unit}`;
+  const body = `${numberTex(c.re, settings)} ${c.im < 0 ? '-' : '+'} ${im}`;
+  return c.unit ? `\\left(${body}\\right)${unit}` : body;
+}
+
 /** Format any value (number, quantity or vector) as display text. */
 export function formatValue(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  if (isVector(v) && v.some(isComplexScalar)) {
+    return `[${shownItems(v).map((s) => (s === undefined ? '…' : formatValue(s, settings, opts))).join(', ')}]`;
+  }
+  if (!isVector(v) && isComplexScalar(v)) return complexText(v, settings, opts);
   if (isVector(v)) {
     const col = formatColumn(v, settings, opts.target);
     const items = shownItems(col.cells).map((c) => c ?? '…');
@@ -259,10 +332,11 @@ export function numberTex(x: number, settings: FormatSettings = DEFAULT_SETTINGS
 
 /** LaTeX for any value. */
 export function valueTex(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  if (!isVector(v) && isComplexScalar(v)) return complexTex(v, settings, opts);
   if (isVector(v)) {
     const col = formatColumn(v, settings, opts.target);
     if (!col.unit) {
-      const items = shownItems(v).map((s) => (s === undefined ? '\\ldots' : valueTex(s, settings)));
+      const items = shownItems(v).map((s) => (s === undefined ? '\\ldots' : valueTex(s, settings, opts)));
       return `\\left[${items.join(',\\ ')}\\right]`;
     }
     const nums = shownItems(col.values).map((x) => (x === undefined ? '\\ldots' : numberTex(x, settings)));

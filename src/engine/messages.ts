@@ -11,6 +11,7 @@ export type MessageLang = 'en' | 'ro';
 const en = {
   // kinds of quantity ("a voltage (5 V)")
   plainNumber: 'a plain number',
+  complexNumber: 'a complex number',
   vectorOf: (n: number) => `a vector of ${n} value${n === 1 ? '' : 's'}`,
   kind: (name: string) => `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name}`,
   quantityIn: (unit: string) => `a quantity in ${unit}`,
@@ -20,6 +21,13 @@ const en = {
   // results and arguments
   thisCalculation: 'This calculation',
   noRealResult: (what: string) => `${what} has no real-number result.`,
+  needsReal: (v: string) => `This needs a real number, but ${v} is complex. Use abs(), arg(), re() or im() to get a real number from it.`,
+  sqrtNegative: (x: string) => ` For the imaginary root, write j*sqrt(${x}).`,
+  complexPowerUnit: (d: string) => `A complex power needs a plain-number base, but the base is ${d}.`,
+  parallelInfinite: 'parallel() gives an infinite result: the parts cancel out (an ideal L and C at resonance).',
+  zlArgs: 'ZL(L, f) needs an inductance L and a frequency f (in Hz, or ω in rad/s), for example ZL(10 mH, 1 kHz).',
+  zcArgs: 'ZC(C, f) needs a capacitance C and a frequency f (in Hz, or ω in rad/s), for example ZC(100 nF, 1 kHz).',
+  phasorSyntax: 'Write a phasor as magnitude∠angle, with the angle\'s unit: 5∠30° V or 2∠-0.5 rad A. For values held in variables, use polar(magnitude, angle).',
   infinite: (what: string) => `${what} gives an infinite result.`,
   needsSingle: (fn: string, kind: string) => `${fn}() needs a single value here, not ${kind}.`,
   needsPlain: (fn: string, d: string) => `${fn}() needs a plain number, but got ${d}.`,
@@ -215,6 +223,7 @@ const DIFFERENT = 'sunt mărimi de feluri diferite';
 
 const ro: Messages = {
   plainNumber: 'un număr fără unitate',
+  complexNumber: 'un număr complex',
   vectorOf: (n) => `un vector cu ${values(n)}`,
   kind: (name) => RO_KINDS[name] ?? `o mărime (${name})`,
   quantityIn: (unit) => `o mărime în ${unit}`,
@@ -223,6 +232,13 @@ const ro: Messages = {
 
   thisCalculation: 'Acest calcul',
   noRealResult: (what) => `${what} nu are un rezultat real.`,
+  needsReal: (v) => `Aici este nevoie de un număr real, dar ${v} este complex. Folosiți abs(), arg(), re() sau im() pentru a obține un număr real din el.`,
+  sqrtNegative: (x) => ` Pentru rădăcina imaginară, scrieți j*sqrt(${x}).`,
+  complexPowerUnit: (d) => `O putere complexă cere ca baza să fie un număr fără unitate, dar baza este ${d}.`,
+  parallelInfinite: 'parallel() dă un rezultat infinit: componentele se anulează (o bobină și un condensator ideali la rezonanță).',
+  zlArgs: 'ZL(L, f) are nevoie de o inductanță L și de o frecvență f (în Hz, sau ω în rad/s), de exemplu ZL(10 mH, 1 kHz).',
+  zcArgs: 'ZC(C, f) are nevoie de o capacitate C și de o frecvență f (în Hz, sau ω în rad/s), de exemplu ZC(100 nF, 1 kHz).',
+  phasorSyntax: 'Scrieți un fazor ca modul∠unghi, cu unitatea unghiului: 5∠30° V sau 2∠-0.5 rad A. Pentru valori păstrate în variabile, folosiți polar(modul, unghi).',
   infinite: (what) => `${what} dă un rezultat infinit.`,
   needsSingle: (fn, kind) => `${fn}() are nevoie aici de o singură valoare, nu de ${kind}.`,
   needsPlain: (fn, d) => `${fn}() are nevoie de un număr fără unitate, dar a primit ${d}.`,

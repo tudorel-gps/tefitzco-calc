@@ -12,7 +12,7 @@ descriptions will change as they are designed.
 
 | Subdomain | Tool | Purpose | Status |
 |---|---|---|---|
-| calc.tefitzco.com | **Tefitzco Calc** | Engineering calculation notebook with units: typeset results, steps, plots, data, reports. | Working, open source ([repository](https://github.com/tudorel-gps/tefitzco-calc)); not deployed yet |
+| calc.tefitzco.com | **Tefitzco Calc** | Engineering calculation notebook with units: typeset results, steps, plots, data, reports. | Working, open source ([repository](https://github.com/tudorel-gps/tefitzco-calc)), live at calc.tefitzco.com |
 | lab.tefitzco.com | Lab data plotter | Turn measured lab data into clean plots and fits for lab reports. | Planned |
 | math.tefitzco.com | Everyday maths | Small calculators and explanations for everyday maths (percentages, proportions, conversions). | Planned |
 | sim.tefitzco.com | Circuit simulator | Simulate simple circuits in the browser for learning. | Planned |
