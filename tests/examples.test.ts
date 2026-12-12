@@ -42,6 +42,30 @@ describe('Mesh and nodal analysis', () => {
   });
 });
 
+describe('Integrals, derivatives and extremes', () => {
+  const { at } = run('numeric');
+
+  it('Q = 2 mA·1 ms·(1 − e⁻⁵) = 1.987 µC; V_rms = 10 V/√2 = 7.071 V', () => {
+    expect(at('Q = integral(I(t), t, 0 s, 5 ms)').display).toBe('1.987 µC');
+    expect(at('V_rms = sqrt(integral((10 V * sin(2*pi*t/T))^2, t, 0 s, T) / T)').display).toBe('7.071 V');
+  });
+
+  it('dV_C/dt at 0 = 10 V / 1 ms = 10 kV/s', () => {
+    expect(at('derivative(V_C(t), t, 0 s)').display).toBe('10 kV/s');
+  });
+
+  it('best load R = R_s = 50 Ω, P = (10 V)²/(4·50 Ω) = 500 mW', () => {
+    expect(at('R_best = argmax(P(R), R, 1 Ω, 200 Ω)').display).toBe('50 Ω');
+    expect(at('P_max = maxof(P(R), R, 1 Ω, 200 Ω)').display).toBe('500 mW');
+  });
+
+  it('mean 47.01/10 = 4.701 kΩ; Σ(x − x̄)² = 0.00289 kΩ², s = √(0.00289/9) = 17.92 Ω; s/√10 = 5.667 Ω', () => {
+    expect(at('mean(R_meas)').display).toBe('4.701 kΩ');
+    expect(at('std(R_meas)').display).toBe('17.92 Ω');
+    expect(at('std(R_meas) / sqrt(length(R_meas))').display).toBe('5.667 Ω');
+  });
+});
+
 describe('AC circuit with phasors', () => {
   // V_s = 10∠0° V, f = 1 kHz, R = 100 Ω, L = 10 mH, C = 1 µF.
   // X_L = 2π·1000·0.01 = 62.832 Ω; X_C = 1/(2π·1000·10⁻⁶) = 159.155 Ω.

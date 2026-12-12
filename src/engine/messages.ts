@@ -52,6 +52,21 @@ const en = {
   sysSides: (i: number, a: string, b: string) =>
     `In equation ${i}, the left side is ${a} but the right side is ${b}. Check the units, or give starting values with near.`,
   sysSingular: 'These equations have no single solution: some of them depend on the others (or contradict them).',
+  formVariable: (fn: string) =>
+    `${fn}() needs the name of its variable as the second argument, as in integral(V(t), t, 0 s, 1 ms).`,
+  formArity: (usage: string) => `Write ${usage}.`,
+  formAt: (fn: string, x: string, at: string, msg: string) => `${fn}(): at ${x} = ${at}: ${msg}`,
+  formSingle: (fn: string) => `${fn}(): the formula must give a single value for each value of the variable.`,
+  formKinds: (fn: string) => `${fn}(): the formula gives different kinds of quantity at different points.`,
+  formNotFinite: (fn: string) => `${fn}(): the formula has no finite value here (it may go to infinity).`,
+  integralNoConverge: (fn: string) =>
+    `${fn}(): the result did not settle. The formula may go to infinity inside the interval, or change too fast; try splitting the interval.`,
+  seriesBounds: (fn: string) => `${fn}(f, k, first, last) needs whole numbers for first and last.`,
+  seriesTooLong: (fn: string) => `${fn}(): at most a million terms.`,
+  stdTwo: 'std() needs at least two values.',
+  interpTwo: 'This needs at least two points.',
+  interpOrder: 'interp(xs, ys, x): the xs must increase (or decrease) steadily, with no value twice.',
+  interpOutside: (x: string, a: string, b: string) => `interp(): ${x} is outside the table (${a} to ${b}); values outside it are not guessed.`,
   pmVector: '± works on single values, not on vectors.',
   pmKinds: (v: string, u: string) => `The uncertainty must be the same kind of quantity as the value, but got ${v} ± ${u}.`,
   pmOne: 'Use one ± at a time; put brackets around each value with its uncertainty: (a ± b) * (c ± d).',
@@ -299,6 +314,21 @@ const ro: Messages = {
   sysSides: (i, a, b) =>
     `În ecuația ${i}, partea stângă este ${a}, dar partea dreaptă este ${b}. Verificați unitățile sau dați valori de pornire cu near.`,
   sysSingular: 'Aceste ecuații nu au o soluție unică: unele depind de celelalte (sau le contrazic).',
+  formVariable: (fn) =>
+    `${fn}() are nevoie de numele variabilei ca al doilea argument, ca în integral(V(t), t, 0 s, 1 ms).`,
+  formArity: (usage) => `Scrieți ${usage}.`,
+  formAt: (fn, x, at, msg) => `${fn}(): la ${x} = ${at}: ${msg}`,
+  formSingle: (fn) => `${fn}(): formula trebuie să dea o singură valoare pentru fiecare valoare a variabilei.`,
+  formKinds: (fn) => `${fn}(): formula dă mărimi de feluri diferite în puncte diferite.`,
+  formNotFinite: (fn) => `${fn}(): formula nu are aici o valoare finită (poate tinde la infinit).`,
+  integralNoConverge: (fn) =>
+    `${fn}(): rezultatul nu s-a stabilizat. Formula poate tinde la infinit în interval sau se poate schimba prea repede; încercați să împărțiți intervalul.`,
+  seriesBounds: (fn) => `${fn}(f, k, primul, ultimul) are nevoie de numere întregi pentru primul și ultimul.`,
+  seriesTooLong: (fn) => `${fn}(): cel mult un milion de termeni.`,
+  stdTwo: 'std() are nevoie de cel puțin două valori.',
+  interpTwo: 'Este nevoie de cel puțin două puncte.',
+  interpOrder: 'interp(xs, ys, x): valorile xs trebuie să crească (sau să scadă) constant, fără o valoare repetată.',
+  interpOutside: (x, a, b) => `interp(): ${x} este în afara tabelului (de la ${a} la ${b}); valorile din afara lui nu sunt ghicite.`,
   pmVector: '± funcționează pe valori individuale, nu pe vectori.',
   pmKinds: (v, u) => `Incertitudinea trebuie să fie de același fel de mărime ca valoarea, dar s-a primit ${v} ± ${u}.`,
   pmOne: 'Folosiți câte un singur ±; puneți între paranteze fiecare valoare cu incertitudinea ei: (a ± b) * (c ± d).',

@@ -50,6 +50,9 @@ is the first tool of the planned Tefitzco family (see
   equations, also with impedances).
 - **Matrices**: `G = [3 mS, -1 mS; -1 mS, 2 mS]`, `G * V`, `inv(G)`,
   `det(G)`, `transpose(A)`, `linsolve(G, I)`, with units.
+- **Numerical tools**: `integral(I(t), t, 0 s, 5 ms)`,
+  `derivative(V_C(t), t, 0 s)`, `argmax(P(R), R, 1 Ω, 200 Ω)`,
+  `sumof(...)`, `interp`, `trapz`, `std`, `median`, `rsquared`.
 - **Plots**: `plot V_C(t) for t = 0 to 2.5 s`, data against data, straight
   line fits with uncertainties, and export to SVG or PNG.
 - **Measured data**: paste or open a CSV file (`meas = csv`) and use its
@@ -58,7 +61,8 @@ is the first tool of the planned Tefitzco family (see
   files; share a link that contains the whole notebook (nothing is
   uploaded); print or save as PDF for a clean report; export to Markdown.
 - **Example notebooks**: voltage divider, RC circuit, AC circuit with
-  phasors, measurement uncertainty, mesh and nodal analysis, resistor power rating,
+  phasors, measurement uncertainty, mesh and nodal analysis, integrals,
+  derivatives and extremes, resistor power rating,
   beam deflection, unit conversions, each checked against hand calculations.
 - **English and Romanian** interface and error messages, light and dark
   themes, keyboard shortcuts, screen-reader labels.
@@ -227,6 +231,8 @@ Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris 
   formulă sau simulate cu `with monte carlo`.
 - Sisteme de ecuații liniare (`solve eq1, eq2 for I_1, I_2`) și matrice
   cu unități: `inv`, `det`, `transpose`, `linsolve`.
+- Instrumente numerice: `integral`, `derivative`, `maxof`/`argmax`,
+  `sumof`, `interp`, `trapz`, `std`, `median`.
 - Fără cont, fără cookie-uri, fără urmărire: caietele rămân în browserul
   dumneavoastră și în fișierele pe care le salvați.
 - Pornire locală: `npm install`, apoi `npm run dev`.

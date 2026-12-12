@@ -43,7 +43,9 @@ import {
   isZeroScalar,
 } from './complex';
 import { perturbed, type UncertainInfo } from './uncertain';
-import { determinant, inverse, linsolve, checkSquare } from './matrix';
+import { determinant, inverse, linsolve, checkSquare, withDims } from './matrix';
+import { integrate, differentiate, extremum, interpolate, NumericError, type C } from './numeric';
+import { fitLineNumbers } from './fit';
 
 /** An error meant to be shown to the person as-is. */
 export class CalcError extends Error {}
@@ -99,7 +101,7 @@ function show(v: Value): string {
 }
 
 export function described(v: Value): string {
-  if (isVector(v)) return describeKind(v);
+  if (Array.isArray(v)) return describeKind(v);
   const kind = isUnit(v) && !isDimensionless(v) ? describeKind(v) : isComplexScalar(v) ? M().complexNumber : M().plainNumber;
   return `${kind} (${show(v)})`;
 }
@@ -351,6 +353,11 @@ function sum(args: Value[], name: string): Scalar {
   return all.reduce((acc, v) => addOrSubtract('add', acc, v));
 }
 
+/** Never called: these names are handled before their arguments are worked out. */
+function formOnly(_args: Value[], name: string): Value {
+  throw new CalcError(M().formVariable(name));
+}
+
 function vectorArg(v: Value, fn: string): Scalar[] {
   if (!isVector(v)) throw new CalcError(M().needsVector(fn, described(v)));
   return v;
@@ -402,6 +409,91 @@ export const FUNCTIONS: Record<string, Fn> = {
     arity(name, args, 1);
     return Array.isArray(args[0]) ? args[0].length : 1;
   },
+
+  // statistics and tables of numbers
+  prod: (args, name) => flatten(args, name).reduce((acc, v) => scalarOp('multiply', '*', acc, v)),
+  median: (args, name) => {
+    const all = flatten(args, name);
+    sameKind(all, name);
+    all.forEach(realOnly);
+    const sorted = [...all].sort((p, q) => toSINumber(p) - toSINumber(q));
+    const m = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[m] : scalarOp('divide', '/', addOrSubtract('add', sorted[m - 1], sorted[m]), 2);
+  },
+  std: (args, name) => {
+    // Sample standard deviation: s² = Σ (xᵢ − x̄)² / (n − 1).
+    const all = flatten(args, name);
+    sameKind(all, name);
+    all.forEach(realOnly);
+    if (all.length < 2) throw new CalcError(M().stdTwo);
+    const xs = all.map(toSINumber);
+    const mean = xs.reduce((s, x) => s + x, 0) / xs.length;
+    const s = Math.sqrt(xs.reduce((acc, x) => acc + (x - mean) ** 2, 0) / (xs.length - 1));
+    return withDims({ re: s, im: 0 }, [...dimsOf(all[0])]);
+  },
+  rsquared: (args, name) => {
+    arity(name, args, 2);
+    const x = vectorArg(args[0], name);
+    const y = vectorArg(args[1], name);
+    x.forEach(realOnly);
+    y.forEach(realOnly);
+    return fitLineNumbers(x.map(toSINumber), y.map(toSINumber)).r2;
+  },
+  interp: (args, name) => {
+    // interp(xs, ys, x): straight lines between the points of a table.
+    arity(name, args, 3);
+    const xs = vectorArg(args[0], name);
+    const ys = vectorArg(args[1], name);
+    if (xs.length !== ys.length) throw new CalcError(M().fitCount(xs.length, ys.length));
+    if (xs.length < 2) throw new CalcError(M().interpTwo);
+    sameKind(xs, name);
+    sameKind(ys, name);
+    xs.forEach(realOnly);
+    let xn = xs.map(toSINumber);
+    let yz = ys.map((v) => siParts(v));
+    if (xn[0] > xn[xn.length - 1]) {
+      xn = [...xn].reverse();
+      yz = [...yz].reverse();
+    }
+    if (xn.some((v, i) => i > 0 && v <= xn[i - 1])) throw new CalcError(M().interpOrder);
+    const yDims = [...dimsOf(ys[0])];
+    return mapValue(args[2], (x) => {
+      if (!sameDims(dimsOf(x), dimsOf(xs[0]))) throw new CalcError(M().needsSameKind(name, described(xs[0]), described(x)));
+      const z = interpolate(xn, yz, toSINumber(x));
+      if (!z) throw new CalcError(M().interpOutside(show(x), show(xs[0]), show(xs[xs.length - 1])));
+      return withDims(z, yDims);
+    });
+  },
+  trapz: (args, name) => {
+    // trapz(x, y): area under measured points, (x₂ − x₁)·(y₁ + y₂)/2 summed.
+    arity(name, args, 2);
+    const x = vectorArg(args[0], name);
+    const y = vectorArg(args[1], name);
+    if (x.length !== y.length) throw new CalcError(M().fitCount(x.length, y.length));
+    if (x.length < 2) throw new CalcError(M().interpTwo);
+    sameKind(x, name);
+    sameKind(y, name);
+    x.forEach(realOnly);
+    const xn = x.map(toSINumber);
+    const yz = y.map((v) => siParts(v));
+    let re = 0;
+    let im = 0;
+    for (let i = 1; i < x.length; i++) {
+      re += ((xn[i] - xn[i - 1]) * (yz[i].re + yz[i - 1].re)) / 2;
+      im += ((xn[i] - xn[i - 1]) * (yz[i].im + yz[i - 1].im)) / 2;
+    }
+    return withDims({ re, im }, [...dimsOf(y[0])].map((p, i) => p + dimsOf(x[0])[i]));
+  },
+
+  // functions of a formula (worked out in SPECIAL_FORMS; listed here so the names are known)
+  integral: formOnly,
+  derivative: formOnly,
+  maxof: formOnly,
+  minof: formOnly,
+  argmax: formOnly,
+  argmin: formOnly,
+  sumof: formOnly,
+  prodof: formOnly,
 
   // matrices
   transpose: (args, name) => {
@@ -622,6 +714,11 @@ function walk(node: MathNode, w: Walk): Value {
     }
     case 'FunctionNode': {
       const name = (n.fn as { name?: string }).name ?? '';
+      const form = SPECIAL_FORMS[name];
+      if (form && !w.ctx.functions?.has(name)) {
+        const r = form(n.args as MathNode[], w, name);
+        return checkFinite(normalize(r), name);
+      }
       const args = (n.args as MathNode[]).map((a) => walk(a, w));
       if (name.startsWith(UNIT_CALL_PREFIX) && w.literals.has(name)) {
         // "[1, 2] kΩ": give every element the unit.
@@ -690,6 +787,170 @@ function walk(node: MathNode, w: Walk): Value {
     default:
       throw new CalcError(M().expressionUnsupported);
   }
+}
+
+// ---- functions of a formula: integral, derivative, maxof, sumof, ... -------------
+
+type SpecialForm = (args: MathNode[], w: Walk, name: string) => Value;
+
+/** integral(f, x, a, b): the name x must be a plain name, not a number or a unit. */
+function variableArg(node: MathNode | undefined, w: Walk, fn: string): string {
+  if (!node || node.type !== 'SymbolNode' || w.literals.has((node as unknown as { name: string }).name)) {
+    throw new CalcError(M().formVariable(fn));
+  }
+  const name = (node as unknown as { name: string }).name;
+  if (name in CONSTANTS && name !== 'e') throw new CalcError(M().formVariable(fn));
+  return name;
+}
+
+function realScalarArg(node: MathNode, w: Walk, fn: string): Scalar {
+  const v = walk(node, w);
+  if (Array.isArray(v)) throw new CalcError(M().needsSingle(fn, describeKind(v)));
+  realOnly(v);
+  return v;
+}
+
+/**
+ * The formula as a function of the plain SI number of its variable. Every
+ * value it gives must be one kind of quantity (fixed by the first one).
+ */
+function formulaOf(body: MathNode, variable: string, dims: number[], w: Walk, fn: string) {
+  let outDims: number[] | undefined;
+  const scalarAt = (x: number): Scalar => {
+    const scope = new Map(w.ctx.scope);
+    const xv = withDims({ re: x, im: 0 }, dims);
+    scope.set(variable, xv);
+    let uncertain = w.ctx.uncertain;
+    if (uncertain?.has(variable)) {
+      uncertain = new Map(uncertain);
+      uncertain.delete(variable);
+    }
+    let v: Value;
+    try {
+      v = walk(body, { ctx: { ...w.ctx, scope, uncertain }, literals: w.literals });
+    } catch (e) {
+      if (e instanceof CalcError) throw new CalcError(M().formAt(fn, variable, show(xv), e.message));
+      throw e;
+    }
+    if (Array.isArray(v)) throw new CalcError(M().formSingle(fn));
+    const d = [...dimsOf(v)];
+    if (!outDims) outDims = d;
+    else if (!sameDims(d, outDims)) throw new CalcError(M().formKinds(fn));
+    return v;
+  };
+  return {
+    scalarAt,
+    at: (x: number): C => siParts(scalarAt(x)),
+    real: (x: number): number => {
+      const v = scalarAt(x);
+      realOnly(v);
+      return toSINumber(v);
+    },
+    dims: () => outDims ?? dims.map(() => 0),
+  };
+}
+
+function numericFailed(e: unknown, fn: string): never {
+  if (e instanceof NumericError) throw new CalcError(e.reason === 'noConverge' ? M().integralNoConverge(fn) : M().formNotFinite(fn));
+  throw e;
+}
+
+function intervalArgs(args: MathNode[], w: Walk, fn: string): { variable: string; a: Scalar; b: Scalar; dims: number[] } {
+  if (args.length !== 4) throw new CalcError(M().formArity(`${fn}(f, x, a, b)`));
+  const variable = variableArg(args[1], w, fn);
+  const a = realScalarArg(args[2], w, fn);
+  const b = realScalarArg(args[3], w, fn);
+  if (!sameDims(dimsOf(a), dimsOf(b))) throw new CalcError(M().needsSameKind(fn, described(a), described(b)));
+  return { variable, a, b, dims: [...dimsOf(a)] };
+}
+
+const SPECIAL_FORMS: Record<string, SpecialForm> = {
+  integral: (args, w, fn) => {
+    const { variable, a, b, dims } = intervalArgs(args, w, fn);
+    const f = formulaOf(args[0], variable, dims, w, fn);
+    let z: C;
+    try {
+      z = integrate(f.at, toSINumber(a), toSINumber(b));
+    } catch (e) {
+      numericFailed(e, fn);
+    }
+    return withDims(z, f.dims().map((p, i) => p + dims[i]));
+  },
+  derivative: (args, w, fn) => {
+    if (args.length !== 3) throw new CalcError(M().formArity(`${fn}(f, x, x0)`));
+    const variable = variableArg(args[1], w, fn);
+    const x0 = realScalarArg(args[2], w, fn);
+    const dims = [...dimsOf(x0)];
+    const f = formulaOf(args[0], variable, dims, w, fn);
+    const x = toSINumber(x0);
+    // First step: a tenth of x, or of one of the unit it was typed in when x is 0.
+    const typedOne = isUnit(x0) ? math.unit(1, x0.formatUnits()).toSI().toNumber() : 1;
+    const h = 0.1 * (x !== 0 ? Math.abs(x) : typedOne);
+    let z: C;
+    try {
+      f.at(x);
+      z = differentiate(f.at, x, h);
+    } catch (e) {
+      numericFailed(e, fn);
+    }
+    const clean = (v: number) => (Math.abs(v) < 1e-12 * Math.hypot(z.re, z.im) ? 0 : v);
+    return withDims({ re: clean(z.re), im: clean(z.im) }, f.dims().map((p, i) => p - dims[i]));
+  },
+  maxof: (args, w, fn) => extremeValue(args, w, fn, 1, false),
+  minof: (args, w, fn) => extremeValue(args, w, fn, -1, false),
+  argmax: (args, w, fn) => extremeValue(args, w, fn, 1, true),
+  argmin: (args, w, fn) => extremeValue(args, w, fn, -1, true),
+  sumof: (args, w, fn) => series(args, w, fn, 'sum'),
+  prodof: (args, w, fn) => series(args, w, fn, 'product'),
+};
+
+function extremeValue(args: MathNode[], w: Walk, fn: string, sign: 1 | -1, where: boolean): Scalar {
+  const { variable, a, b, dims } = intervalArgs(args, w, fn);
+  const f = formulaOf(args[0], variable, dims, w, fn);
+  let lo = toSINumber(a);
+  let hi = toSINumber(b);
+  if (lo > hi) [lo, hi] = [hi, lo];
+  let firstError: unknown;
+  const safe = (x: number) => {
+    try {
+      return f.real(x);
+    } catch (e) {
+      firstError ??= e;
+      return undefined;
+    }
+  };
+  let best: { x: number; y: number };
+  try {
+    best = extremum(safe, lo, hi, sign);
+  } catch (e) {
+    if (firstError) throw firstError;
+    numericFailed(e, fn);
+  }
+  if (where) {
+    // The place of the extreme, in the unit the interval was given in.
+    const x = withDims({ re: best.x, im: 0 }, dims);
+    return isUnit(a) && isUnit(x) ? (math.unit(x.toNumber(a.formatUnits()), a.formatUnits()) as Scalar) : x;
+  }
+  return f.scalarAt(best.x);
+}
+
+function series(args: MathNode[], w: Walk, fn: string, kind: 'sum' | 'product'): Scalar {
+  if (args.length !== 4) throw new CalcError(M().formArity(`${fn}(f, k, first, last)`));
+  const variable = variableArg(args[1], w, fn);
+  const first = realScalarArg(args[2], w, fn);
+  const lastValue = realScalarArg(args[3], w, fn);
+  if (typeof first !== 'number' || typeof lastValue !== 'number' || !Number.isInteger(first) || !Number.isInteger(lastValue)) {
+    throw new CalcError(M().seriesBounds(fn));
+  }
+  if (lastValue < first) return kind === 'sum' ? 0 : 1; // an empty sum is 0, an empty product 1
+  if (lastValue - first > 1e6) throw new CalcError(M().seriesTooLong(fn));
+  const f = formulaOf(args[0], variable, [0, 0, 0, 0, 0, 0, 0, 0, 0], w, fn);
+  let acc: Scalar | undefined;
+  for (let k = first; k <= lastValue; k++) {
+    const term = f.scalarAt(k);
+    acc = acc === undefined ? term : kind === 'sum' ? addOrSubtract('add', acc, term) : scalarOp('multiply', '*', acc, term);
+  }
+  return acc!;
 }
 
 // ---- "±": values with uncertainty ------------------------------------------------
@@ -896,12 +1157,34 @@ export function evaluateExpression(text: string, ctx: EvalContext): Evaluated {
 export function namesUsed(tree: MathNode): { symbols: Set<string>; calls: Set<string> } {
   const symbols = new Set<string>();
   const calls = new Set<string>();
-  tree.traverse((node, _path, parent) => {
+  // The variable of integral(f, x, a, b) and the like is not a name from the notebook inside f.
+  const visit = (node: MathNode, bound: ReadonlySet<string>, parent?: MathNode) => {
     if (node.type === 'SymbolNode') {
       const name = (node as unknown as { name: string }).name;
       const isCallee = parent?.type === 'FunctionNode' && (parent as unknown as { fn: MathNode }).fn === node;
-      (isCallee ? calls : symbols).add(name);
+      if (isCallee) calls.add(name);
+      else if (!bound.has(name)) symbols.add(name);
+      return;
     }
-  });
+    const variable = boundVariable(node);
+    if (variable !== undefined) {
+      const args = (node as unknown as { args: MathNode[] }).args;
+      calls.add((node as unknown as { fn: { name: string } }).fn.name);
+      visit(args[0], new Set([...bound, variable]), node);
+      args.slice(2).forEach((a) => visit(a, bound, node));
+      return;
+    }
+    node.forEach((child) => visit(child, bound, node));
+  };
+  visit(tree, new Set());
   return { symbols, calls };
+}
+
+/** For integral(f, x, ...) and the other functions of a formula: the name of x. */
+export function boundVariable(node: MathNode): string | undefined {
+  if (node.type !== 'FunctionNode') return undefined;
+  const fnName = (node as unknown as { fn: { name?: string } }).fn.name ?? '';
+  const args = (node as unknown as { args: MathNode[] }).args;
+  if (!(fnName in SPECIAL_FORMS) || args.length < 2 || args[1].type !== 'SymbolNode') return undefined;
+  return (args[1] as unknown as { name: string }).name;
 }

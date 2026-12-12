@@ -34,7 +34,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
   2. Uncertainty propagation (done).
   3. Solving: linear systems, matrices (done).
   4. Numerical tools: integral, derivative, interpolation, min/max,
-     statistics.
+     statistics (done).
   5. Library of electronics formulas and templates.
   6. Notebook comfort: autocomplete, undo/redo, sections, table of
      contents, print layout.
@@ -359,6 +359,33 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   or cube of a named unit is now written as such (5 mS², 6 V²), where it
   used to be SI base units.
 
+### Numerical tools (Stage 5)
+
+- **Functions of a formula**: `integral(f, x, a, b)`, `derivative(f, x, x0)`,
+  `maxof/minof/argmax/argmin(f, x, a, b)`, `sumof/prodof(f, k, first, last)`.
+  They are "special forms" (`SPECIAL_FORMS` in evaluate.ts): their first
+  argument is not evaluated up front but as a function of the variable
+  named by the second. The variable is bound only inside f: `namesUsed`
+  leaves it out (so `f(a) = integral(x^2, x, 0, a)` is accepted), and the
+  TeX writer never substitutes a value for it. An older value with ± of
+  the same name is ignored inside f. They are also in `FUNCTIONS` (as
+  stubs) so the names are reserved and listed.
+- **Units**: the variable runs over the unit of the bounds; the result has
+  unit(f)·unit(x) for an integral and unit(f)/unit(x) for a derivative.
+  The numbers are SI internally (`src/engine/numeric.ts`).
+- **Methods**: adaptive Gauss–Kronrod 7/15 (split the worst interval,
+  relative tolerance 10⁻¹⁰, at most 2000 intervals; ends never evaluated);
+  Ridders' extrapolated central differences, after first shrinking the
+  step by tens until the plain difference settles (a 0.1 s first step
+  would be useless for a 1 ms time constant); a 400-point scan then
+  golden-section search for extremes (a sharp peak narrower than 1/400 of
+  the interval can be missed); sums term by term, up to 10⁶ terms.
+- **Tables**: `interp(xs, ys, x)` is linear and refuses to extrapolate;
+  `trapz(x, y)` is the trapezoid rule; `std` is the sample standard
+  deviation (n − 1); `rsquared` reuses the line fit.
+- **Display**: a named quantity per second is written as such (10 kV/s,
+  2 kA/s), where it used to be SI base units.
+
 ### Uncertainty (Stage 5)
 
 - **Input**: `4.70 ± 0.05 kΩ` (the unit belongs to both numbers),
@@ -588,6 +615,11 @@ left − right = 0:
   values or data-table columns; a Monte Carlo line took roughly 50–100 ms
   in Node on the development machine, and it runs again on every
   recalculation.
+- Numerical tools: the derivative is numerical (about 8–10 correct
+  digits, fewer for noisy or nested formulas); maxof/argmax can miss a
+  peak narrower than 1/400 of the interval; integral and maxof re-evaluate
+  the formula hundreds of times, so they are slow inside a plot sweep;
+  no infinite limits for integrals; interp is linear only (no splines).
 - Matrices: no eigenvalues, no rank or least squares for non-square
   systems, at most 8 rows/columns shown (bigger ones are cut with ⋮/…),
   no uncertainty for matrix results. Systems by name are linear only;

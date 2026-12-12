@@ -114,7 +114,7 @@ const FUNCTION_TEX: Record<string, string> = {
   arg: '\\arg', phase: '\\arg', re: '\\operatorname{Re}', im: '\\operatorname{Im}', ZL: '\\operatorname{ZL}', ZC: '\\operatorname{ZC}',
 };
 
-const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2', 'slope', 'intercept', 'polar', 'series', 'trace', 'identity', 'linsolve']);
+const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2', 'slope', 'intercept', 'polar', 'series', 'trace', 'identity', 'linsolve', 'prod', 'median', 'std', 'rsquared', 'interp', 'trapz']);
 
 function paren(t: T): string {
   return `\\left(${t.tex}\\right)`;
@@ -146,6 +146,8 @@ function valuePrec(v: Value, tex: string): number {
 class TexWriter {
   /** Inside an exponent: write a/b instead of a tiny \frac. */
   private inExponent = 0;
+  /** Variables of integral(f, x, ...) and the like: never replaced by a value. */
+  private bound = new Set<string>();
 
   constructor(
     private literals: Map<string, Literal>,
@@ -208,7 +210,7 @@ class TexWriter {
   private symbol(name: string): T {
     const lit = this.literals.get(name);
     if (lit) return { tex: literalTex(lit), prec: MUL, sub: true };
-    const v = this.substitute?.(name);
+    const v = this.bound.has(name) ? undefined : this.substitute?.(name);
     if (v !== undefined) {
       const tex = valueTex(v, this.settings);
       return { tex, prec: valuePrec(v, tex), sub: true };
@@ -288,6 +290,34 @@ class TexWriter {
     return { tex: `${wrapIf(l, l.prec < ADD)} \\pm ${wrapIf(r, r.prec <= ADD)}`, prec: ADD };
   }
 
+  /** integral, derivative, sumof, prodof, maxof, minof, argmax, argmin, in the usual notation. */
+  private formula(name: string, args: MathNode[]): T | undefined {
+    const shape: Record<string, number> = { integral: 4, derivative: 3, sumof: 4, prodof: 4, maxof: 4, minof: 4, argmax: 4, argmin: 4 };
+    if (shape[name] !== args.length || args[1].type !== 'SymbolNode') return undefined;
+    const x = (args[1] as unknown as { name: string }).name;
+    const xt = nameTex(x);
+    const limits = args.slice(2).map((a) => this.node(a).tex);
+    const had = this.bound.has(x);
+    this.bound.add(x);
+    const body = this.node(args[0]);
+    if (!had) this.bound.delete(x);
+    const wrapped = body.prec <= ADD ? paren(body) : body.tex;
+    switch (name) {
+      case 'integral':
+        return { tex: `\\int_{${limits[0]}}^{${limits[1]}} ${wrapped}\\,\\mathrm{d}${xt}`, prec: ADD };
+      case 'derivative':
+        return { tex: `\\left.\\frac{\\mathrm{d}}{\\mathrm{d}${xt}}${paren(body)}\\right|_{${xt} = ${limits[0]}}`, prec: ATOM };
+      case 'sumof':
+        return { tex: `\\sum_{${xt} = ${limits[0]}}^{${limits[1]}} ${wrapped}`, prec: ADD };
+      case 'prodof':
+        return { tex: `\\prod_{${xt} = ${limits[0]}}^{${limits[1]}} ${wrapped}`, prec: ADD };
+      default: {
+        const op = { maxof: '\\max', minof: '\\min', argmax: '\\operatorname{arg\\,max}', argmin: '\\operatorname{arg\\,min}' }[name]!;
+        return { tex: `\\underset{${limits[0]} \\le ${xt} \\le ${limits[1]}}{${op}} ${wrapped}`, prec: ADD };
+      }
+    }
+  }
+
   private call(name: string, args: MathNode[]): T {
     const lit = name.startsWith(UNIT_CALL_PREFIX) ? this.literals.get(name) : undefined;
     if (lit) {
@@ -295,6 +325,8 @@ class TexWriter {
       return { tex: `${inner.tex}\\,${unitTex(prettyUnitText(lit.unitText))}`, prec: MUL };
     }
     if (name.startsWith(PM_PREFIX)) return this.plusMinus(name, args);
+    const form = this.formula(name, args);
+    if (form) return form;
     const parts = args.map((x) => this.node(x).tex);
     const list = parts.join(',\\ ');
     switch (name) {

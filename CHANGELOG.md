@@ -30,6 +30,10 @@ uses [Semantic Versioning](https://semver.org/).
   units of the unknowns worked out from the equations; complex
   coefficients; uncertainty carried through. New example "Mesh and nodal
   analysis".
+- Numerical tools: `integral`, `derivative`, `maxof`, `minof`, `argmax`,
+  `argmin`, `sumof`, `prodof` over a named variable, with units; `interp`,
+  `trapz`, `std`, `median`, `rsquared`, `prod`. New example "Integrals,
+  derivatives and extremes".
 
 ### Changed
 
@@ -40,6 +44,8 @@ uses [Semantic Versioning](https://semver.org/).
 - Squares and cubes of named units are shown as such (`6 V²`, `5 mS²`)
   rather than in SI base units.
 - In `solve`, a plain `0` on one side fits a side with any unit.
+- A quantity per second is shown as such (`10 kV/s`) rather than in SI
+  base units.
 
 ## [0.1.0] - 2026-12-12
 

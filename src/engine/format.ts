@@ -155,7 +155,7 @@ function choose(v: Scalar, settings: FormatSettings, opts: FormatOptions): Choic
   }
 
   const dim = findDimension(dimsOf(v));
-  if (!dim) return powerOfNamed(v, settings) ?? { x: siValue(v), unit: siUnitText(dimsOf(v)) };
+  if (!dim) return powerOfNamed(v, settings) ?? perSecond(v, settings) ?? { x: siValue(v), unit: siUnitText(dimsOf(v)) };
 
   if (dim.prefixable && settings.notation === 'auto') {
     const base = dim.prefixUnit ?? dim.unit;
@@ -174,6 +174,22 @@ function choose(v: Scalar, settings: FormatSettings, opts: FormatOptions): Choic
   }
 
   return { x: v.toNumber(dim.unit), unit: prettyUnitText(dim.unit), mathUnit: dim.unit };
+}
+
+/**
+ * A named quantity per second (V/s for a slew rate, A/s for di/dt), with the
+ * prefix on the quantity: 10 kV/s, not 10000 kg·m²/(s⁴·A).
+ */
+function perSecond(v: Unit, settings: FormatSettings): Choice | undefined {
+  const dims = dimsOf(v);
+  const dim = findDimension(dims.map((x, i) => (i === 2 ? x + 1 : x)));
+  if (!dim || !/^[A-Za-zΩ]+$/.test(dim.unit) || dim.name === 'time') return undefined;
+  const base = `${dim.prefixUnit ?? dim.unit}/s`;
+  const x = v.toNumber(base);
+  if (!dim.prefixable || settings.notation !== 'auto' || x === 0) return { x: v.toNumber(`${dim.unit}/s`), unit: prettyUnitText(`${dim.unit}/s`), mathUnit: `${dim.unit}/s` };
+  const wanted = Math.max(-15, Math.min(dim.maxPrefix ?? 12, Math.floor(exponentOf(Number(Math.abs(x).toPrecision(clampSig(settings.sigFigs)))) / 3) * 3));
+  const unit = `${PREFIXES[wanted]}${dim.prefixUnit ?? dim.unit}/s`;
+  return { x: x / 10 ** wanted, unit: prettyUnitText(unit), mathUnit: unit };
 }
 
 /**
