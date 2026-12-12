@@ -553,7 +553,10 @@ function onKey(e: KeyboardEvent, row: Row): void {
 function importCsv(): void {
   pickTextFile((text, fileName) => {
     const taken = new Set(state.lines.map((l) => /^\s*([^\s=]+)\s*=/.exec(l)?.[1]));
-    const stem = fileName.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^[^A-Za-z]+/, '') || 'data';
+    // "Cooling run 2.csv" -> coolingRun2 (an underscore would show as a subscript).
+    const words = fileName.replace(/\.[^.]*$/, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+    const camel = words.map((w, k) => (k ? w[0].toUpperCase() + w.slice(1) : w[0].toLowerCase() + w.slice(1))).join('');
+    const stem = camel.replace(/^[^A-Za-z]+/, '') || 'data';
     let name = stem.slice(0, 20);
     for (let k = 2; taken.has(name); k++) name = `${stem.slice(0, 18)}${k}`;
     const focused = rows.findIndex((r) => r.el.contains(document.activeElement));
