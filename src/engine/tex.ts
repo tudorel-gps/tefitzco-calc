@@ -116,7 +116,7 @@ const FUNCTION_TEX: Record<string, string> = {
   log2: '\\log_{2}', min: '\\min', max: '\\max',
 };
 
-const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2']);
+const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2', 'slope', 'intercept']);
 
 function paren(t: T): string {
   return `\\left(${t.tex}\\right)`;
@@ -178,6 +178,13 @@ class TexWriter {
         return { tex: `\\left(${a}\\ \\text{to}\\ ${b}${step}\\right)`, prec: ATOM };
       }
       case 'AccessorNode': {
+        const index = n.index as { dimensions: MathNode[]; dotNotation?: boolean };
+        if (index.dotNotation) {
+          // A column of a data table: meas.V_out
+          const col = String((index.dimensions[0] as unknown as { value: unknown }).value);
+          const obj = (n.object as unknown as { name?: string }).name;
+          return { tex: `${obj ? nameTex(obj) : this.node(n.object as MathNode).tex}.${nameTex(col)}`, prec: ATOM };
+        }
         const obj = this.node(n.object as MathNode);
         const idx = (n.index as { dimensions: MathNode[] }).dimensions.map((d) => this.node(d).tex).join(',');
         return { tex: `${wrapIf(obj, obj.prec < ATOM)}\\left[${idx}\\right]`, prec: ATOM };

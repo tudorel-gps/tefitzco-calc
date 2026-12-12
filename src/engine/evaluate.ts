@@ -26,6 +26,8 @@ import {
 import { rewriteLiterals, UNIT_CALL_PREFIX, type Literal } from './literals';
 import { formatValue } from './format';
 import { CONSTANTS } from './constants';
+import type { DataTable } from './csv';
+import { fitLine } from './fit';
 
 /** An error meant to be shown to the person as-is. */
 export class CalcError extends Error {}
@@ -38,6 +40,7 @@ export interface UserFunction {
   /** Variables and functions visible where it was defined (lines above). */
   scope: Map<string, Value>;
   functions: Map<string, UserFunction>;
+  tables?: Map<string, DataTable>;
 }
 
 export interface EvalContext {
@@ -49,6 +52,8 @@ export interface EvalContext {
   definedBelow?: Map<string, number>;
   /** Names whose own line failed, with that line number (1-based). */
   failed?: Map<string, number>;
+  /** Data tables (imported CSV), used as name.column. */
+  tables?: Map<string, DataTable>;
 }
 
 /** An expression after parsing: the tree plus the quantity literals it uses. */
@@ -280,6 +285,14 @@ export const FUNCTIONS: Record<string, Fn> = {
     const s = (x: Scalar, y: Scalar) => addOrSubtract('subtract', x, y);
     return [s(m(a[1], b[2]), m(a[2], b[1])), s(m(a[2], b[0]), m(a[0], b[2])), s(m(a[0], b[1]), m(a[1], b[0]))];
   },
+  slope: (args, name) => {
+    arity(name, args, 2);
+    return fitLine(vectorArg(args[0], name), vectorArg(args[1], name)).slope;
+  },
+  intercept: (args, name) => {
+    arity(name, args, 2);
+    return fitLine(vectorArg(args[0], name), vectorArg(args[1], name)).intercept;
+  },
   norm: (args, name) => {
     arity(name, args, 1);
     const v = vectorArg(args[0], name);
@@ -299,6 +312,10 @@ function symbol(name: string, w: Walk): Value {
   if (lit) return lit.value;
   const v = w.ctx.scope.get(name);
   if (v !== undefined) return v;
+  const table = w.ctx.tables?.get(name);
+  if (table) {
+    throw new CalcError(`${name} is a table of data. Use one column, like ${name}.${table.columns[0].name} (columns: ${table.columns.map((c) => c.name).join(', ')}).`);
+  }
   if (name in CONSTANTS) return CONSTANTS[name].value;
 
   const failedAt = w.ctx.failed?.get(name);
@@ -319,7 +336,7 @@ function callUser(f: UserFunction, args: Value[]): Value {
   const scope = new Map(f.scope);
   f.params.forEach((p, i) => scope.set(p, args[i]));
   try {
-    return walk(f.parsed.tree, { ctx: { scope, functions: f.functions }, literals: f.parsed.literals });
+    return walk(f.parsed.tree, { ctx: { scope, functions: f.functions, tables: f.tables }, literals: f.parsed.literals });
   } catch (e) {
     if (e instanceof CalcError) throw new CalcError(`In ${f.name}(${f.params.join(', ')}): ${e.message}`);
     throw e;
@@ -339,6 +356,19 @@ function range(start: Value, end: Value, step: Value | undefined): Value {
   if (count < 1) throw new CalcError('This range is empty: check the start, step and end.');
   if (count > MAX_VECTOR) throw new CalcError(`This range has ${count} values; the limit is ${MAX_VECTOR}.`);
   return Array.from({ length: count }, (_, i) => normalize(scalarOp('add', '+', a, scalarOp('multiply', '*', s, i))) as Scalar);
+}
+
+/** meas.V: one column of a data table, as a vector. */
+function column(objNode: MathNode, col: string, w: Walk): Value {
+  const name = objNode.type === 'SymbolNode' ? (objNode as unknown as { name: string }).name : '';
+  const table = name && !w.ctx.scope.has(name) ? w.ctx.tables?.get(name) : undefined;
+  if (!table) {
+    if (name && !w.ctx.scope.has(name) && !(name in CONSTANTS)) symbol(name, w); // throws the usual "not defined" help
+    throw new CalcError(`Only a data table has columns (name.column), and ${name || 'this'} is not one.`);
+  }
+  const c = table.columns.find((k) => k.name === col);
+  if (!c) throw new CalcError(`${name} has no column ${col}. Its columns are: ${table.columns.map((k) => k.name).join(', ')}.`);
+  return c.values;
 }
 
 function walk(node: MathNode, w: Walk): Value {
@@ -399,8 +429,10 @@ function walk(node: MathNode, w: Walk): Value {
     case 'RangeNode':
       return range(walk(n.start as MathNode, w), walk(n.end as MathNode, w), n.step ? walk(n.step as MathNode, w) : undefined);
     case 'AccessorNode': {
+      const index = n.index as { dimensions: MathNode[]; dotNotation?: boolean };
+      if (index.dotNotation) return column(n.object as MathNode, String((index.dimensions[0] as unknown as { value: unknown }).value), w);
       const obj = walk(n.object as MathNode, w);
-      const dims = (n.index as { dimensions: MathNode[] }).dimensions;
+      const dims = index.dimensions;
       if (!isVector(obj)) throw new CalcError(`Only vectors can be indexed with [ ], but this is ${described(obj)}.`);
       if (dims.length !== 1) throw new CalcError('Use one index, like v[2].');
       const i = walk(dims[0], w);
