@@ -100,7 +100,7 @@ describe('share links', () => {
 
   it('reads uncompressed links too', async () => {
     const json = JSON.stringify({ format: 'tefitzco-calc', version: 1, lines: ['x = 2'] });
-    const b64 = Buffer.from(json).toString('base64url');
+    const b64 = btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     expect((await fromHash(`#nb=j.${b64}`)).lines).toEqual(['x = 2']);
   });
 
