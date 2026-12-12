@@ -5,6 +5,8 @@ entirely in the browser. Write `R1 = 4.7 kΩ`, then `I = 12 V / R1`, and get
 `2.553 mA` typeset like a worked example on paper. Add volts to amps and you
 get a clear error instead of a number.
 
+Source code: https://github.com/tudorel-gps/tefitzco-calc
+
 Made for students. No accounts, no server, no tracking: your notebooks stay
 in your browser and in the files you save.
 
@@ -73,6 +75,8 @@ The full list is in [NOTES.md](NOTES.md) (Known issues).
 Needs Node.js 20 or newer.
 
 ```
+git clone https://github.com/tudorel-gps/tefitzco-calc.git
+cd tefitzco-calc
 npm install
 npm run dev        # dev server with live reload, http://localhost:5173
 npm test           # unit tests
@@ -88,9 +92,11 @@ works and why.
 
 It is a static site, so any static host works. On Cloudflare Pages:
 
-1. Push the repository to GitHub (or GitLab).
+1. Fork or clone https://github.com/tudorel-gps/tefitzco-calc (or use your
+   own copy on GitHub or GitLab).
 2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages →
-   Connect to Git**, and pick the repository.
+   Connect to Git**, and pick the repository. If you deploy a fork, change
+   `REPO_URL` in `src/site.ts` so the footer links to your copy.
 3. Build settings:
    - Framework preset: **None** (or Vite)
    - Build command: `npm run build`

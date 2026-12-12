@@ -8,6 +8,7 @@ import { EXAMPLES, exampleDoc, exampleTitle, type Lang } from './examples';
 import { WORDS, fill, initialLang, type Words } from './i18n';
 import { DocError, emptyDoc, fileName, fromHash, fromJson, hasNotebook, parse, serialize, toHash, toJson, type NotebookDoc } from './doc';
 import { toMarkdown } from './markdown';
+import { REPO_URL } from './site';
 
 // ---- preferences and the saved notebook -------------------------------------------
 
@@ -777,6 +778,7 @@ new ResizeObserver(() => {
   resizeTimer = window.setTimeout(redrawPlots, 100);
 }).observe(notebookEl);
 
+$<HTMLAnchorElement>('github-link').href = REPO_URL;
 applyLanguage();
 applyTheme();
 renderDocHead();

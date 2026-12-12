@@ -437,9 +437,6 @@ left − right = 0:
   keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) and the
   plain-text result summaries. Translating them means passing a language
   into the engine; not done yet.
-- **The GitHub link in the footer is a guess**
-  (`https://github.com/tefitzco/tefitzco-calc`); no repository has been
-  created or pushed. Change `#github-link` in `index.html` if it differs.
 - **Romanian notes in the examples** were written by me, not checked by a
   native speaker.
 - Markdown export: GitHub does not show `data:` images, so plots are missing
@@ -491,5 +488,6 @@ left − right = 0:
   zoom and pan, choosing the axis unit (`plot ... in ms`).
 - **Display**: per-line "show in" unit preference, a temperature difference
   unit, choosing whether angles count as dimensionless.
-- **Deployment**: create the Cloudflare Pages project and the GitHub
-  repository, and fix the footer link if needed.
+- **Deployment**: create the Cloudflare Pages project (the repository is
+  https://github.com/tudorel-gps/tefitzco-calc; its URL is `REPO_URL` in
+  `src/site.ts`).
