@@ -219,7 +219,7 @@ interface Row {
   shownTable: string;
 }
 
-let rows: Row[] = [];
+const rows: Row[] = [];
 let lastResults: LineResult[] = [];
 let rowIds = 0;
 

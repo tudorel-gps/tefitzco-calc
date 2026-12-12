@@ -11,7 +11,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Community files: contributing guide, code of conduct, security policy,
   issue and pull request templates, funding placeholders.
 - Continuous integration (lint, tests, production build) on every push and
-  pull request; ESLint.
+  pull request; oxlint.
 - `AGENTS.md` (rules for AI coding agents) and `docs/ECOSYSTEM.md`.
 
 ## [0.1.0] - 2026-12-12

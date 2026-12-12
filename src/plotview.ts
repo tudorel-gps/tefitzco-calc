@@ -175,7 +175,7 @@ export function createPlotView(env: PlotEnv): PlotView {
     }
     const img = new Image();
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    img.onload = () => {
+    img.addEventListener('load', () => {
       const scale = 2; // sharp on high-density screens and in print
       const canvas = el('canvas');
       canvas.width = img.width * scale;
@@ -185,7 +185,7 @@ export function createPlotView(env: PlotEnv): PlotView {
       ctx.drawImage(img, 0, 0);
       URL.revokeObjectURL(url);
       canvas.toBlob((b) => b && env.download(b, `${name}.png`), 'image/png');
-    };
+    });
     img.src = url;
   }
   svgBtn.addEventListener('click', () => exportPlot('svg'));

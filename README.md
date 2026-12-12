@@ -64,7 +64,7 @@ cd tefitzco-calc
 npm install        # install the dependencies (once)
 npm run dev        # dev server with live reload, http://localhost:5173
 npm test           # unit tests
-npm run lint       # code checks
+npm run lint       # code checks (oxlint)
 npm run build      # license files, type check, static site into dist/
 npm run preview    # serve the built dist/ locally, http://localhost:4173
 ```
@@ -191,7 +191,7 @@ It is built on:
 - [KaTeX](https://katex.org/) (MIT; its fonts are under the SIL Open Font
   License 1.1): typeset math;
 - [Vite](https://vite.dev/), [TypeScript](https://www.typescriptlang.org/),
-  [Vitest](https://vitest.dev/) and [ESLint](https://eslint.org/) for
+  [Vitest](https://vitest.dev/) and [oxlint](https://oxc.rs/) for
   development.
 
 The full license texts of everything included in the website are in

@@ -84,7 +84,7 @@ export interface NamedDimension {
   prefixUnit?: string; // unit the prefix attaches to (g for kg)
 }
 
-const d = (...v: number[]): Dims => [...v, ...new Array(9 - v.length).fill(0)];
+const d = (...v: number[]): Dims => [...v, ...Array.from({ length: 9 - v.length }, () => 0)];
 
 export const DIMENSIONS: NamedDimension[] = [
   { name: 'length', dims: d(0, 1), unit: 'm', prefixable: true, maxPrefix: 3 },

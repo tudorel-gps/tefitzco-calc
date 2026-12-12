@@ -62,7 +62,7 @@ function detectSeparator(firstLine: string): string {
   return counts[0].n > 0 ? counts[0].s : ',';
 }
 
-const NUMBER = /^[+\-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
+const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
 
 function parseUnit(text: string): string | undefined {
   const unitText = normalizeUnitText(text.trim()).replace(/\s+/g, '');

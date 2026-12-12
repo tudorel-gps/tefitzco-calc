@@ -12,7 +12,7 @@ You need Node.js 20 or newer.
 npm install        # once
 npm run dev        # dev server with live reload, http://localhost:5173
 npm test           # all unit tests (npm run test:watch keeps watching)
-npm run lint       # ESLint
+npm run lint       # oxlint
 npm run build      # license notices, type check and production build
 npm run preview    # serve the production build, http://localhost:4173
 ```
@@ -35,7 +35,7 @@ pull request.
 - TypeScript in strict mode; no `any` unless there is no other way (and then
   with a comment saying why).
 - Two-space indentation, single quotes, semicolons, about 120 characters per
-  line at most. ESLint (`npm run lint`) checks the rest.
+  line at most. oxlint (`npm run lint`, rules in `.oxlintrc.json`) checks the rest.
 - Small, plain functions with a one-line comment saying what they are for.
   Names that say what a thing is (`plotSvg`, `toHash`), not how.
 - No new runtime dependency without a good reason: every library ends up in
