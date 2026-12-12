@@ -35,7 +35,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
   3. Solving: linear systems, matrices (done).
   4. Numerical tools: integral, derivative, interpolation, min/max,
      statistics (done).
-  5. Library of electronics formulas and templates.
+  5. Library of electronics formulas and templates (done).
   6. Notebook comfort: autocomplete, undo/redo, sections, table of
      contents, print layout.
   7. PWA: installable, works offline.
@@ -358,6 +358,26 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   all entries have one kind, and as a bracketed matrix in TeX. A square
   or cube of a named unit is now written as such (5 mS², 6 V²), where it
   used to be SI base units.
+
+### Formula library (Stage 5)
+
+- `src/library.ts`: 19 entries in 8 categories (basics, RC/RL, AC and
+  resonance, filters, op-amps, diodes and transistors, power, other), each
+  a short notebook piece with a worked example. Notes are EN/RO, formulas
+  identical. Every value shown is checked by hand in
+  `tests/library.test.ts`, and every entry must run without an error in
+  both languages.
+- The "Formulas" button opens a dialog with a search box. The search folds
+  case and diacritics, needs every word to match, looks in both
+  languages, the summary, keywords and the formulas themselves (V_BE finds
+  the transistor entry), and ranks title matches first. Enter inserts the
+  first result.
+- An entry is inserted after the line last edited (or at the end), after
+  an empty line, and the toast offers Undo; in an empty notebook it
+  replaces the empty line. Lines marked `steps` show their substitution.
+- Names in entries are not made unique: inserting two entries that both
+  define `R` redefines it, which the notebook allows (the later line wins
+  below it). The test of each entry runs it on its own.
 
 ### Numerical tools (Stage 5)
 

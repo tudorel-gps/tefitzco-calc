@@ -9,6 +9,7 @@ import { WORDS, fill, initialLang, type Words } from './i18n';
 import { DocError, emptyDoc, fileName, fromHash, fromJson, hasNotebook, parse, serialize, toHash, toJson, type NotebookDoc } from './doc';
 import { toMarkdown } from './markdown';
 import { REPO_URL } from './site';
+import { searchLibrary, entryLines, entryText, LIBRARY, type LibraryEntry } from './library';
 
 // ---- preferences and the saved notebook -------------------------------------------
 
@@ -109,6 +110,9 @@ const toastEl = $('toast');
 const announceEl = $('announce');
 const shareDialog = $<HTMLDialogElement>('share-dialog');
 const shortcutsDialog = $<HTMLDialogElement>('shortcuts-dialog');
+const libraryDialog = $<HTMLDialogElement>('library-dialog');
+const librarySearch = $<HTMLInputElement>('library-search');
+const libraryList = $('library-list');
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -630,6 +634,85 @@ function onKey(e: KeyboardEvent, row: Row): void {
   }
 }
 
+// ---- formula library -----------------------------------------------------------------------
+
+/** The line last edited: library entries go in after it. */
+let lastFocusedRow = -1;
+
+function renderLibrary(): void {
+  const w = words();
+  const found = searchLibrary(librarySearch.value, prefs.lang);
+  libraryList.replaceChildren();
+  for (const e of found) {
+    const t = entryText(e, prefs.lang);
+    const li = el('li');
+    const h = el('h3', '', t.title);
+    h.append(el('span', 'cat', t.category));
+    const formulas = entryLines(e, prefs.lang).lines.filter((l) => l && !l.startsWith('#') && !l.startsWith('plot'));
+    const insert = el('button', '', w.libraryInsert);
+    insert.type = 'button';
+    insert.setAttribute('aria-label', `${w.libraryInsert}: ${t.title}`);
+    insert.addEventListener('click', () => insertEntry(e));
+    li.append(h, el('p', '', t.summary), el('code', '', formulas.slice(-3).join('\n')), insert);
+    libraryList.append(li);
+  }
+  if (!found.length) libraryList.append(el('li', 'muted', w.libraryNone));
+  $('library-count').textContent = fill(w.libraryCount, { n: found.length, total: LIBRARY.length });
+}
+
+function openLibrary(): void {
+  librarySearch.value = '';
+  renderLibrary();
+  libraryDialog.showModal();
+  librarySearch.focus();
+}
+
+function insertEntry(e: LibraryEntry): void {
+  const previous = cloneDoc(doc);
+  const { lines, steps } = entryLines(e, prefs.lang);
+  let first: number;
+  if (doc.lines.every((l) => !l.trim())) {
+    // An empty notebook: the entry becomes the notebook.
+    doc.lines = [...lines];
+    doc.steps = [...steps];
+    doc.data = lines.map(() => null);
+    first = 0;
+  } else {
+    // After the line last edited, or at the end, with an empty line before it.
+    const at = lastFocusedRow >= 0 && lastFocusedRow < doc.lines.length ? lastFocusedRow + 1 : doc.lines.length;
+    insertLines(at, ['', ...lines], [], [false, ...steps]);
+    first = at + 1;
+  }
+  libraryDialog.close();
+  syncRows();
+  recalc();
+  focusRow(first);
+  lastFocusedRow = first + lines.length - 1;
+  toast(fill(words().libraryInserted, { title: entryText(e, prefs.lang).title, n: first + 1 }), {
+    label: words().undo,
+    run: () => {
+      doc = previous;
+      renderDocHead();
+      syncRows();
+      recalc();
+    },
+  });
+}
+
+librarySearch.addEventListener('input', renderLibrary);
+librarySearch.addEventListener('keydown', (e) => {
+  // Enter inserts the first match.
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const first = searchLibrary(librarySearch.value, prefs.lang)[0];
+    if (first) insertEntry(first);
+  }
+});
+notebookEl.addEventListener('focusin', (e) => {
+  const i = rows.findIndex((r) => r.el.contains(e.target as Node));
+  if (i >= 0) lastFocusedRow = i;
+});
+
 // ---- language ------------------------------------------------------------------------------
 
 function applyLanguage(): void {
@@ -665,6 +748,7 @@ function applyLanguage(): void {
   }
   examplesEl.replaceChildren(new Option(ws.examplesPick, ''), ...EXAMPLES.map((ex) => new Option(exampleTitle(ex, prefs.lang), ex.id)));
   rows.forEach(labelRow);
+  if (libraryDialog.open) renderLibrary();
   if (lastResults.length) recalc();
 }
 
@@ -683,6 +767,7 @@ const commands: Record<string, () => void> = {
   'cmd-markdown': exportMarkdown,
   'cmd-import': importCsv,
   'cmd-shortcuts': () => shortcutsDialog.showModal(),
+  'cmd-library': openLibrary,
 };
 for (const [id, run] of Object.entries(commands)) {
   $(id).addEventListener('click', () => {

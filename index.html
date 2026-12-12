@@ -35,6 +35,7 @@
           <span class="visually-hidden" data-i18n="examples">Examples</span>
           <select id="examples"></select>
         </label>
+        <button type="button" id="cmd-library" data-i18n="library">Formulas</button>
         <details class="menu" id="settings-menu">
           <summary data-i18n="settings">Settings</summary>
           <div class="menu-items menu-form">
@@ -127,6 +128,17 @@
       <p id="share-long" class="muted" hidden></p>
       <div class="dialog-buttons">
         <button type="button" id="share-copy" data-i18n="shareCopy">Copy link</button>
+        <button type="button" data-close data-i18n="close">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="library-dialog" class="library" aria-labelledby="library-heading">
+      <h2 id="library-heading" data-i18n="libraryTitle">Formula library</h2>
+      <p class="muted" data-i18n="libraryIntro"></p>
+      <input id="library-search" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="librarySearch" data-i18n-label="librarySearch" aria-controls="library-list" />
+      <p id="library-count" class="muted" aria-live="polite"></p>
+      <ul id="library-list" class="library-list"></ul>
+      <div class="dialog-buttons">
         <button type="button" data-close data-i18n="close">Close</button>
       </div>
     </dialog>

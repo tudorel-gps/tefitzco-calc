@@ -34,6 +34,11 @@ uses [Semantic Versioning](https://semver.org/).
   `argmin`, `sumof`, `prodof` over a named variable, with units; `interp`,
   `trapz`, `std`, `median`, `rsquared`, `prod`. New example "Integrals,
   derivatives and extremes".
+- Formula library ("Formulas" button): 19 searchable electronics
+  calculations (Ohm's law, dividers, RC/RL, reactance, resonance, RC
+  filters, op-amp gain, LED and Zener resistors, transistor bias, power
+  rating, battery life, decibels, wire resistance), each with a worked
+  example, inserted into the current notebook with Undo.
 
 ### Changed
 

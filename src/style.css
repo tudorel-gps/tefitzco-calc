@@ -100,7 +100,7 @@ a { color: var(--accent); }
 .tagline { color: var(--muted); font-size: 0.85rem; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
-.toolbar select, .toolbar summary, .icon-btn, .menu-items button, dialog button, .menu-form select {
+.toolbar select, .toolbar summary, .toolbar > button, .icon-btn, .menu-items button, dialog button, .menu-form select {
   font: inherit;
   color: var(--ink);
   background: var(--bg);
@@ -324,6 +324,23 @@ dialog textarea {
   padding: 0.4rem;
   word-break: break-all;
 }
+dialog.library { width: min(40rem, calc(100vw - 2rem)); }
+#library-search {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.4rem 0.6rem;
+}
+.library-list { list-style: none; margin: 0; padding: 0; max-height: min(55vh, 30rem); overflow-y: auto; }
+.library-list li { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--rule); }
+.library-list h3 { margin: 0; font-size: 0.95rem; }
+.library-list .cat { color: var(--muted); font-size: 0.75rem; font-weight: normal; margin-left: 0.4rem; }
+.library-list p { margin: 0; grid-column: 1; font-size: 0.85rem; }
+.library-list code { grid-column: 1; font: 0.78rem var(--mono); color: var(--muted); white-space: pre-wrap; }
+.library-list button { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
 .dialog-buttons { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
 .muted { color: var(--muted); font-size: 0.85rem; }
 #shortcuts-table { border-collapse: collapse; font-size: 0.9rem; }
