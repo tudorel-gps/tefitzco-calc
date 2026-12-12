@@ -16,6 +16,12 @@ Cloudflare Pages at calc.tefitzco.com.
   report and Markdown export, five hand-checked example notebooks,
   English/Romanian UI, light/dark theme, keyboard shortcuts, accessibility
   pass, footer, third-party license notices, README, deploy notes.
+- **Release preparation** (done, 2026-12-12): calculation error messages
+  in Romanian, the GitHub link in one constant, README completed (local
+  run, link setting, untested areas, deploy to calc.tefitzco.com). All
+  tests and the production build pass. The repository is public at
+  https://github.com/tudorel-gps/tefitzco-calc; the latest commits are
+  local only (not pushed). Not yet deployed to Cloudflare Pages.
 
 ### What exists
 
@@ -27,6 +33,8 @@ Cloudflare Pages at calc.tefitzco.com.
     UI re-runs it on every keystroke; `data[i]` is the CSV text attached to
     line i. Each result carries plain text (`display`), LaTeX (`tex`), the
     LaTeX with values substituted (`texSteps`), table data, and plot data.
+  - `messages.ts`: every message the engine shows (errors, names of kinds
+    of quantity), in English and Romanian.
   - `literals.ts`: finds quantity literals (`4.7 kΩ`, `9.81 m/s^2`, `30°`,
     and `[1, 2] kΩ` for vectors).
   - `evaluate.ts`: walks the parse tree, checks dimensions, runs built-in and
@@ -93,7 +101,7 @@ Cloudflare Pages at calc.tefitzco.com.
   labels), axis units (prefixes, prefix caps, powers of ten, °C, mixed kinds),
   CSV parsing (headers, units, separators, decimal commas, errors), the fit
   (checked against hand-worked values), plot lines (sampling, gaps, units,
-  data, fits, errors) and the SVG output. Stage 4 (now 344 cases): the file
+  data, fits, errors) and the SVG output. Stage 4 (now 387 cases): the file
   format (round trip, validation, repairs, newer versions, damaged links,
   compressed and plain share links), every example notebook checked against
   hand-worked values in both languages, Markdown export, and the UI words
@@ -371,8 +379,17 @@ left − right = 0:
 - The UI language starts from the browser's language list (the first of
   English or Romanian found), can be switched, and is remembered. All UI
   text is in `i18n.ts`; the HTML marks translatable text with `data-i18n*`
-  attributes. Examples open in the current language. Messages from the
-  calculation engine stay English (see Known issues).
+  attributes. Examples open in the current language.
+- Calculation errors are translated too: the engine's messages live in
+  `src/engine/messages.ts` as two sets of functions (English, Romanian)
+  with the same keys, and `evaluateNotebook(lines, settings, data, lang)`
+  picks one for that run and switches back to English afterwards, so the
+  engine stays pure and every other caller (and every older test) gets
+  English. Romanian messages use the formal address of the rest of the
+  Romanian UI ("Definiți-l…"), Romanian quotation marks („…”), indefinite
+  articles for kinds of quantity ("o tensiune", "un curent") and Romanian
+  counting ("20 de valori"). Typed keywords stay English in the messages
+  (`solve ... for x near 1 V`), because that is what the person types.
 - Theme: same as system (default), light or dark, through
   `html[data-theme]`; plots follow it on screen and are always light in
   exports and print.
@@ -431,14 +448,18 @@ left − right = 0:
   by default), so the plugged-in numbers are rounded; the result is computed
   from the full-precision values.
 
-### Known issues (Stage 4, listed honestly)
+### Known issues and open items (listed honestly)
 
-- **Engine messages are English only**, also in the Romanian UI, as are the
-  keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) and the
-  plain-text result summaries. Translating them means passing a language
-  into the engine; not done yet.
-- **Romanian notes in the examples** were written by me, not checked by a
-  native speaker.
+- **Some engine output is still English in the Romanian UI**: plot axis
+  labels that name a kind of quantity ("voltage [V]"), fit notes on plots,
+  the typeset words "(solved numerically)" and "data table, n rows", and
+  the plain-text summaries used for hover titles. Error messages are
+  translated. Keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`,
+  `with fit`) are English by design.
+- **The Romanian text** (UI, example notes, error messages) was written by
+  me and has not been proofread by a native speaker yet.
+- Romanian users must type a decimal point (`4.7`) in calculations; a
+  decimal comma is only accepted in CSV data.
 - Markdown export: GitHub does not show `data:` images, so plots are missing
   there (they show in Obsidian, Typora, VS Code and Pandoc). Math renders on
   GitHub.
@@ -479,7 +500,8 @@ left − right = 0:
   the units being combined; expanding a user function's body.
 - **Editor**: drag to reorder, undo/redo across lines, rich text notes,
   autocomplete for names and units.
-- **Languages**: translate engine messages; let Romanian users type
+- **Languages**: translate the remaining English engine output (axis
+  labels, fit notes, "solved numerically"); let Romanian users type
   decimal commas.
 - **More maths**: matrices, systems of equations, complex numbers (AC
   circuits), all roots of a polynomial.
