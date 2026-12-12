@@ -12,6 +12,10 @@ Cloudflare Pages at calc.tefitzco.com.
 - **Stage 3** (done): plot cells drawn as our own SVG (axes with units and
   SI prefixes, grid, legend, cursor readout), CSV import into data tables,
   least-squares line fit with uncertainties, SVG and PNG export.
+- **Stage 4** (done): notebook files, autosave, share links, printable
+  report and Markdown export, five hand-checked example notebooks,
+  English/Romanian UI, light/dark theme, keyboard shortcuts, accessibility
+  pass, footer, third-party license notices, README, deploy notes.
 
 ### What exists
 
@@ -48,14 +52,34 @@ Cloudflare Pages at calc.tefitzco.com.
   under the line that caused it, a table under `table(...)` lines, and a
   **Steps** button on every line that has values to substitute. Enter splits
   a line, Backspace at the start joins it with the line above, ↑/↓ move.
-  Settings: significant figures and notation. Notebook, settings and the
-  per-line Steps choice are saved in `localStorage` on this device only.
-  Light and dark themes follow the system. A plot line shows its plot under
+  Settings: significant figures, notation and theme. The notebook is
+  autosaved in `localStorage` on this device only. Stage 4 adds the File
+  menu (new, open, save, share link, print, Markdown, import CSV), an
+  examples menu, title/author/date fields, the language switch and a
+  keyboard shortcuts dialog. A plot line shows its plot under
   the line with a cursor readout (pointer, or focus and ←/→) and Export
   SVG/PNG buttons. A `name = csv` line has a CSV box under it (paste, or
   open a file); **Import CSV…** in the header adds a table line and a plot
   of its second column against its first. CSV text is saved with the
   notebook in `localStorage`.
+- **Stage 4 modules**:
+  - `src/doc.ts`: the notebook document (title, author, date, settings,
+    lines, Steps flags, CSV text), the `.tcalc.json` file format with
+    validation and repair, file names, and share links (`#nb=...`).
+    Errors are `DocError` codes so the UI can translate them.
+  - `src/examples.ts`: the example notebooks, notes in both languages,
+    formulas identical in both.
+  - `src/markdown.ts`: notebook to Markdown (math as `$$...$$`, tables as
+    Markdown tables, plots as embedded SVG images).
+  - `src/i18n.ts`: all UI text in English and Romanian, placeholder
+    filling, and the starting language.
+  - `src/plotview.ts`: the plot under a line (drawing, cursor readout,
+    exports), split out of `main.ts`.
+  - `scripts/licenses.mjs`: writes `public/LICENSE.txt` and
+    `public/THIRD_PARTY_LICENSES.txt` from the files in `node_modules`;
+    `npm run build` runs it first.
+  - `public/_headers`: Content Security Policy and other headers for
+    Cloudflare Pages.
 - **Plot drawing** (`src/plotsvg.ts`): plot data to an SVG string, with no
   DOM, so the same code draws the page, the SVG export and (via a canvas)
   the PNG export, and is unit-tested.
@@ -69,7 +93,11 @@ Cloudflare Pages at calc.tefitzco.com.
   labels), axis units (prefixes, prefix caps, powers of ten, °C, mixed kinds),
   CSV parsing (headers, units, separators, decimal commas, errors), the fit
   (checked against hand-worked values), plot lines (sampling, gaps, units,
-  data, fits, errors) and the SVG output.
+  data, fits, errors) and the SVG output. Stage 4 (now 344 cases): the file
+  format (round trip, validation, repairs, newer versions, damaged links,
+  compressed and plain share links), every example notebook checked against
+  hand-worked values in both languages, Markdown export, and the UI words
+  (Romanian has every English key with the same placeholders).
 
 ### How to run
 
@@ -298,6 +326,68 @@ left − right = 0:
   the line is exact and no uncertainty is given. The slope's unit is y/x, so
   V against I gives a resistance.
 
+### Notebooks, files and links (Stage 4)
+
+- **File format**: JSON, `{"format": "tefitzco-calc", "version": 1, title,
+  author, date, settings, lines: [{text, steps?, csv?}]}`, saved as
+  `<title>.tcalc.json`. Human-readable and diff-friendly; each line keeps
+  its own Steps flag and CSV text. Opening a file checks the format and
+  version (a newer version is refused with a message, not half-read),
+  repairs what it can (bad settings fall back to defaults, CRLF and stray
+  newlines in lines are cleaned) and accepts lines given as plain strings.
+  At most 5000 lines.
+- **Autosave**: the same JSON in `localStorage` after every change, inside
+  try/catch; if the browser refuses (private mode, quota), one message says
+  so and the page keeps working. Language and theme are saved separately,
+  so opening a notebook does not change them. Notebooks saved by Stage 1–3
+  are still read.
+- **Share links**: the whole notebook goes in the URL fragment (`#nb=`),
+  which browsers never send to the server, so sharing uploads nothing. It
+  is deflate-compressed with the browser's `CompressionStream` and base64url
+  encoded (`d.` prefix); `j.` is plain base64url JSON, kept so links can be
+  made without compression. Opening a link replaces the notebook with an
+  **Undo** button, and the fragment is then removed from the address bar so
+  a reload does not open it again. Links over 2000 characters get a warning
+  that some chat apps cut long links; the file is the safer way then.
+- **Replacing a notebook** (New, Open, example, link) never asks first;
+  it shows a 10-second Undo instead.
+
+### Report, print and Markdown (Stage 4)
+
+- **Print** uses the browser's print dialog (and its "Save as PDF") with a
+  print stylesheet, rather than a PDF library: no extra code, real text in
+  the PDF, and KaTeX prints sharply. The report shows the title, author and
+  formatted date, notes as wrapping text, the typeset lines (not the typed
+  input), tables, and plots redrawn in the light theme at a fixed width.
+  Toolbar, buttons, line numbers, CSV boxes and the cursor readout are
+  hidden; lines and plots are not split across pages. A small footer says
+  it was made with Tefitzco Calc.
+- **Markdown** uses `$$...$$` math, which GitHub, Obsidian, Typora and
+  Pandoc render. Plots are embedded as SVG data URIs so the file stands
+  alone.
+
+### Language, theme, keyboard, accessibility (Stage 4)
+
+- The UI language starts from the browser's language list (the first of
+  English or Romanian found), can be switched, and is remembered. All UI
+  text is in `i18n.ts`; the HTML marks translatable text with `data-i18n*`
+  attributes. Examples open in the current language. Messages from the
+  calculation engine stay English (see Known issues).
+- Theme: same as system (default), light or dark, through
+  `html[data-theme]`; plots follow it on screen and are always light in
+  exports and print.
+- Shortcuts: Enter, Backspace, ↑/↓ (lines), Alt+↑/↓ (move line),
+  Ctrl/⌘+D (duplicate), Ctrl/⌘+Shift+K (delete line), Ctrl/⌘+. (Steps),
+  Ctrl/⌘+S (save file), Ctrl/⌘+O (open), Ctrl/⌘+P (print), Ctrl/⌘+/
+  (list of shortcuts).
+- Accessibility: skip link; every control labelled (checked: none without
+  an accessible name); each line input is "Line n" and points at its error
+  with `aria-describedby` plus `aria-invalid`; the error of the line being
+  edited is announced once through one polite live region (not an alert on
+  every keystroke); line numbers are hidden from screen readers; KaTeX
+  outputs MathML for screen readers; visible focus outlines; muted text
+  darkened to meet 4.5:1 contrast; `html lang` follows the UI language.
+
 ### Other decisions
 
 - `log` is base 10 and `ln` is natural log, as in most engineering texts.
@@ -341,6 +431,45 @@ left − right = 0:
   by default), so the plugged-in numbers are rounded; the result is computed
   from the full-precision values.
 
+### Known issues (Stage 4, listed honestly)
+
+- **Engine messages are English only**, also in the Romanian UI, as are the
+  keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) and the
+  plain-text result summaries. Translating them means passing a language
+  into the engine; not done yet.
+- **The GitHub link in the footer is a guess**
+  (`https://github.com/tefitzco/tefitzco-calc`); no repository has been
+  created or pushed. Change `#github-link` in `index.html` if it differs.
+- **Romanian notes in the examples** were written by me, not checked by a
+  native speaker.
+- Markdown export: GitHub does not show `data:` images, so plots are missing
+  there (they show in Obsidian, Typora, VS Code and Pandoc). Math renders on
+  GitHub.
+- The print layout was checked in Chromium (print media emulation and the
+  RC example). Firefox and Safari print engines were not tried; page
+  breaks inside a long table are left to the browser.
+- Very long share links (big notebooks, CSV data) may be cut by chat apps
+  or exceed what some browsers accept in a URL; there is a warning above
+  2000 characters but no hard limit.
+- `CompressionStream` needs a 2023+ browser; older browsers can open plain
+  (`j.`) links but cannot make compressed ones (sharing then fails with a
+  message).
+- The CSP in `public/_headers` was tested locally (a small server sending
+  the same header: page, fonts, share links, SVG/PNG export, Markdown all
+  work with no violations), not on Cloudflare itself.
+- Ctrl+/ might be taken by the browser or an extension on some systems;
+  the ⌨ button opens the same list. In the app's own preview pane the key
+  never reached the page, so it was tested with a synthetic key event only.
+- On macOS the shortcuts use ⌘ (detected from the platform string); not
+  tried on a Mac.
+- Touch screens: editing works, but the plot cursor and the line shortcuts
+  have not been tried on a phone or tablet.
+- Autosave is per browser and per device; clearing site data deletes it.
+- The bundle is about 296 KB gzipped (Vite warns about the 1 MB chunk);
+  see "What is next".
+- There is no undo/redo across lines beyond the browser's own undo inside
+  one input, and the Undo after replacing a notebook lasts 10 seconds.
+
 ## What is next
 
 - **Bundle size**: a custom math.js build with only the factories we use
@@ -353,8 +482,8 @@ left − right = 0:
   the units being combined; expanding a user function's body.
 - **Editor**: drag to reorder, undo/redo across lines, rich text notes,
   autocomplete for names and units.
-- **Files**: save/open notebooks as plain text files, share by URL fragment
-  (no server), print/PDF layout with the typeset lines.
+- **Languages**: translate engine messages; let Romanian users type
+  decimal commas.
 - **More maths**: matrices, systems of equations, complex numbers (AC
   circuits), all roots of a polynomial.
 - **Plots**: log axes (Bode plots), a second plot type for bars or
@@ -362,4 +491,5 @@ left − right = 0:
   zoom and pan, choosing the axis unit (`plot ... in ms`).
 - **Display**: per-line "show in" unit preference, a temperature difference
   unit, choosing whether angles count as dimensionless.
-- **Deployment**: Cloudflare Pages project, `_headers` with a strict CSP.
+- **Deployment**: create the Cloudflare Pages project and the GitHub
+  repository, and fix the footer link if needed.
