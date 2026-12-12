@@ -7,7 +7,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/licenses.mjs && tsc --noEmit && vite build",
+    "licenses": "node scripts/licenses.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
