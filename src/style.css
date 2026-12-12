@@ -131,6 +131,47 @@ main { max-width: 76rem; margin: 1.25rem auto; padding: 0 1rem; }
 }
 .line.has-error .src { text-decoration: underline wavy var(--error) 1px; text-underline-offset: 4px; }
 
+.line[data-kind='data'] { align-items: start; }
+.line[data-kind='data'] .src, .line[data-kind='data'] .num { margin-top: 0.45rem; }
+.table-wrap td.more { text-align: center; color: var(--muted); }
+
+.small-btn {
+  font: 0.8rem var(--sans);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+}
+.small-btn:hover { border-color: var(--accent); }
+
+.data-box { grid-column: 2 / 5; margin: 0.1rem 0 0.5rem; }
+.data-box[hidden] { display: none; }
+.data-box summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; width: fit-content; }
+.data-text {
+  display: block;
+  width: 100%;
+  margin: 0.4rem 0;
+  font: 0.85rem/1.4 var(--mono);
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.4rem 0.5rem;
+  resize: vertical;
+}
+.data-bar { display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: center; }
+.data-help { color: var(--muted); font-size: 0.8rem; }
+
+.plot-box { grid-column: 2 / 5; margin: 0.25rem 0 0.75rem; min-width: 0; }
+.plot-box[hidden] { display: none; }
+.plot-view { width: 100%; line-height: 0; border-radius: 4px; }
+.plot-view svg { max-width: 100%; height: auto; touch-action: pan-y; }
+.plot-view:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.readout { min-height: 1.3rem; font: 0.85rem var(--mono); color: var(--ink); margin: 0.2rem 0 0.3rem; overflow-wrap: anywhere; }
+.plot-bar { display: flex; gap: 0.5rem; }
+
 .line[data-kind='note'] .src { font-family: var(--sans); font-style: italic; color: var(--note); }
 
 .help { margin-top: 1rem; color: var(--muted); font-size: 0.9rem; }
@@ -143,5 +184,5 @@ main { max-width: 76rem; margin: 1.25rem auto; padding: 0 1rem; }
 @media (max-width: 40rem) {
   .line { grid-template-columns: 2rem minmax(0, 1fr) auto; }
   .out { grid-column: 2 / 4; grid-row: 2; }
-  .error { grid-column: 2 / 4; }
+  .error, .data-box, .plot-box { grid-column: 2 / 4; }
 }

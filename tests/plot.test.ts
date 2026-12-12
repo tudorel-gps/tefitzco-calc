@@ -181,7 +181,7 @@ describe('plotting data', () => {
 describe('cursor readout text', () => {
   it('turns axis numbers back into values with units', () => {
     expect(axisValueText({ unit: 'ms', exponent: 0 }, 1.25, DEFAULT_SETTINGS)).toBe('1.25 ms');
-    expect(axisValueText({ unit: 's', exponent: 0 }, 0.0005, DEFAULT_SETTINGS)).toBe('500 µs');
+    expect(axisValueText({ unit: 'mA', exponent: 0 }, 0.5, DEFAULT_SETTINGS)).toBe('0.5 mA');
     expect(axisValueText({ unit: 'm/s', exponent: 6 }, 299.8, DEFAULT_SETTINGS)).toBe('2.998×10⁸ m/s');
     expect(axisValueText({ unit: '', exponent: 3 }, 2.5, DEFAULT_SETTINGS)).toBe('2500');
     expect(axisValueText({ unit: 'V', exponent: 0 }, NaN, DEFAULT_SETTINGS)).toBe('—');

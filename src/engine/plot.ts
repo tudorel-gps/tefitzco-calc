@@ -291,10 +291,11 @@ export function evaluatePlot(spec: PlotSpec, ctx: EvalContext, settings: FormatS
   return { x: x.axis, y: y.axis, series, fits };
 }
 
-/** A number on an axis as display text with its unit ("1.25 ms"), for the cursor readout. */
+/** A number on an axis as display text in the axis unit ("1.25 ms"), for the cursor readout. */
 export function axisValueText(axis: Pick<PlotAxis, 'unit' | 'exponent'>, n: number, settings: FormatSettings): string {
   const x = n * 10 ** axis.exponent;
   if (!Number.isFinite(x)) return '—';
-  return axis.unit ? formatValue(math.unit(x, axis.unit), settings) : formatNumber(x, settings);
+  // In the axis unit, so the readout matches the tick labels.
+  return axis.unit ? formatValue(math.unit(x, axis.unit), settings, { target: axis.unit }) : formatNumber(x, settings);
 }
 
