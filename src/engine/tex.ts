@@ -1,0 +1,275 @@
+// Turning a parsed expression into LaTeX (rendered with KaTeX in the UI).
+//
+// The person types plain ASCII ("R_1 * C / (2*pi)") and sees proper notation:
+// fractions, exponents, Greek letters, subscripts, units in upright type.
+// With `substitute`, variables are replaced by their values, which gives the
+// "numbers plugged in" step of a worked solution.
+
+import type { MathNode } from 'mathjs';
+import type { Literal } from './literals';
+import { UNIT_CALL_PREFIX } from './literals';
+import { type Value, isUnit, isVector, prettyUnitText } from './units';
+import { type FormatSettings, DEFAULT_SETTINGS, unitTex, valueTex, numberParts } from './format';
+import { CONSTANTS } from './constants';
+import type { Parsed } from './evaluate';
+
+export interface TexOptions {
+  settings?: FormatSettings;
+  /** Replace a variable by its value (return undefined to keep the name). */
+  substitute?: (name: string) => Value | undefined;
+}
+
+// ---- names ----------------------------------------------------------------
+
+const GREEK_NAMES = [
+  'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu',
+  'nu', 'xi', 'pi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'chi', 'psi', 'omega',
+  'Gamma', 'Delta', 'Theta', 'Lambda', 'Xi', 'Pi', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega',
+];
+const GREEK_WORD: Record<string, string> = Object.fromEntries(GREEK_NAMES.map((g) => [g, `\\${g}`]));
+GREEK_WORD.epsilon = '\\varepsilon';
+GREEK_WORD.phi = '\\varphi';
+
+const GREEK_CHAR: Record<string, string> = {
+  α: '\\alpha', β: '\\beta', γ: '\\gamma', δ: '\\delta', ε: '\\varepsilon', ϵ: '\\epsilon', ζ: '\\zeta', η: '\\eta',
+  θ: '\\theta', ι: '\\iota', κ: '\\kappa', λ: '\\lambda', μ: '\\mu', ν: '\\nu', ξ: '\\xi', π: '\\pi', ρ: '\\rho',
+  σ: '\\sigma', ς: '\\varsigma', τ: '\\tau', υ: '\\upsilon', φ: '\\varphi', ϕ: '\\phi', χ: '\\chi', ψ: '\\psi', ω: '\\omega',
+  Γ: '\\Gamma', Δ: '\\Delta', Θ: '\\Theta', Λ: '\\Lambda', Ξ: '\\Xi', Π: '\\Pi', Σ: '\\Sigma', Υ: '\\Upsilon',
+  Φ: '\\Phi', Ψ: '\\Psi', Ω: '\\Omega',
+};
+
+function wordTex(word: string, upright: boolean): string {
+  if (GREEK_WORD[word]) return GREEK_WORD[word];
+  const chars = [...word];
+  if (chars.length === 1) return GREEK_CHAR[word] ?? word;
+  const hasGreek = chars.some((c) => GREEK_CHAR[c]);
+  if (hasGreek) return chars.map((c) => (GREEK_CHAR[c] ? `${GREEK_CHAR[c]} ` : c)).join('').trim();
+  return upright ? `\\mathrm{${word}}` : `\\mathit{${word}}`;
+}
+
+const SPECIAL_NAMES: Record<string, string> = {
+  kB: 'k_{\\mathrm{B}}',
+  eps0: '\\varepsilon_{0}',
+  epsilon0: '\\varepsilon_{0}',
+  mu0: '\\mu_{0}',
+};
+
+/**
+ * LaTeX for a variable or function name.
+ * R_1 -> R_{1}, R1 -> R_{1}, V_in -> V_{\mathrm{in}}, tau -> \tau, ε0 -> \varepsilon_{0}.
+ */
+export function nameTex(name: string): string {
+  if (SPECIAL_NAMES[name]) return SPECIAL_NAMES[name];
+  let base = name;
+  let sub = '';
+  const u = name.indexOf('_');
+  if (u > 0 && u < name.length - 1) {
+    base = name.slice(0, u);
+    sub = name.slice(u + 1);
+  } else {
+    const m = /^(.*\D)(\d+)$/.exec(name);
+    if (m) {
+      base = m[1];
+      sub = m[2];
+    }
+  }
+  const baseTex = wordTex(base, false);
+  if (!sub) return baseTex;
+  const subTex = /^\d+$/.test(sub) ? sub : sub.split('_').map((p) => wordTex(p, true)).join(',');
+  return `${baseTex}_{${subTex}}`;
+}
+
+// ---- numbers and literals ------------------------------------------------------
+
+/** LaTeX for a number as typed: "4.7" stays, "1e-12" becomes 1\times 10^{-12}. */
+export function typedNumberTex(text: string): string {
+  const m = /^([^eE]*)[eE]([+-]?\d+)$/.exec(text);
+  if (!m) return text;
+  return `${m[1]}\\times 10^{${Number(m[2])}}`;
+}
+
+function literalTex(lit: Literal): string {
+  const unit = prettyUnitText(lit.unitText);
+  const u = unit === '°' ? '^{\\circ}' : `\\,${unitTex(unit)}`;
+  return `${typedNumberTex(lit.numberText)}${u}`;
+}
+
+// ---- the tree ---------------------------------------------------------------
+
+// Precedence of what a piece of LaTeX looks like, to decide on brackets.
+const ADD = 1;
+const MUL = 2;
+const NEG = 3;
+const POW = 4;
+const ATOM = 5;
+
+interface T {
+  tex: string;
+  prec: number;
+  /** A substituted value (number with unit). */
+  sub?: boolean;
+}
+
+const FUNCTION_TEX: Record<string, string> = {
+  sin: '\\sin', cos: '\\cos', tan: '\\tan', asin: '\\arcsin', acos: '\\arccos', atan: '\\arctan',
+  sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh', ln: '\\ln', log: '\\log_{10}', log10: '\\log_{10}',
+  log2: '\\log_{2}', min: '\\min', max: '\\max',
+};
+
+const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2']);
+
+function paren(t: T): string {
+  return `\\left(${t.tex}\\right)`;
+}
+
+function wrapIf(t: T, cond: boolean): string {
+  return cond ? paren(t) : t.tex;
+}
+
+/** Strip one pair of brackets the person typed (they are implied by \frac or ^{ }). */
+function unwrap(node: MathNode): MathNode {
+  return node.type === 'ParenthesisNode' ? (node as unknown as { content: MathNode }).content : node;
+}
+
+function valuePrec(v: Value, tex: string): number {
+  if (isVector(v)) return ATOM;
+  const n = isUnit(v) ? v.toNumber() : v;
+  if (n < 0 || tex.startsWith('-')) return ADD;
+  if (isUnit(v) || tex.includes('\\times')) return MUL;
+  return ATOM;
+}
+
+class TexWriter {
+  constructor(
+    private literals: Map<string, Literal>,
+    private settings: FormatSettings,
+    private substitute?: (name: string) => Value | undefined,
+  ) {}
+
+  node(node: MathNode): T {
+    const n = node as unknown as Record<string, unknown>;
+    switch (node.type) {
+      case 'ConstantNode': {
+        const v = n.value as number;
+        const s = String(v);
+        const tex = /e/.test(s) ? (() => {
+          const { mantissa, exponent } = numberParts(v, { sigFigs: 15, notation: 'scientific' });
+          return `${mantissa}\\times 10^{${exponent}}`;
+        })() : s;
+        return { tex, prec: tex.includes('\\times') ? MUL : ATOM };
+      }
+      case 'SymbolNode':
+        return this.symbol(n.name as string);
+      case 'ParenthesisNode':
+        return { tex: paren(this.node(n.content as MathNode)), prec: ATOM };
+      case 'OperatorNode':
+        return this.operator(n.fn as string, n.op as string, n.args as MathNode[], !!n.implicit);
+      case 'FunctionNode':
+        return this.call((n.fn as { name?: string }).name ?? '', n.args as MathNode[]);
+      case 'ArrayNode':
+        return { tex: `\\left[${(n.items as MathNode[]).map((i) => this.node(i).tex).join(',\\ ')}\\right]`, prec: ATOM };
+      case 'RangeNode': {
+        const a = this.node(n.start as MathNode).tex;
+        const b = this.node(n.end as MathNode).tex;
+        const step = n.step ? `\\ \\text{step}\\ ${this.node(n.step as MathNode).tex}` : '';
+        return { tex: `\\left(${a}\\ \\text{to}\\ ${b}${step}\\right)`, prec: ATOM };
+      }
+      case 'AccessorNode': {
+        const obj = this.node(n.object as MathNode);
+        const idx = (n.index as { dimensions: MathNode[] }).dimensions.map((d) => this.node(d).tex).join(',');
+        return { tex: `${wrapIf(obj, obj.prec < ATOM)}\\left[${idx}\\right]`, prec: ATOM };
+      }
+      default:
+        return { tex: '\\text{?}', prec: ATOM };
+    }
+  }
+
+  private symbol(name: string): T {
+    const lit = this.literals.get(name);
+    if (lit) return { tex: literalTex(lit), prec: MUL };
+    const v = this.substitute?.(name);
+    if (v !== undefined) {
+      const tex = valueTex(v, this.settings);
+      return { tex, prec: valuePrec(v, tex), sub: true };
+    }
+    const c = CONSTANTS[name];
+    return { tex: c && !/^[A-Za-z]$/.test(name) ? c.tex : nameTex(name), prec: ATOM };
+  }
+
+  private operator(fn: string, op: string, args: MathNode[], implicit: boolean): T {
+    const [a, b] = args;
+    switch (fn) {
+      case 'add':
+      case 'subtract': {
+        const l = this.node(a);
+        const r = this.node(b);
+        return { tex: `${l.tex} ${fn === 'add' ? '+' : '-'} ${wrapIf(r, r.prec <= ADD)}`, prec: ADD };
+      }
+      case 'unaryMinus': {
+        const x = this.node(a);
+        return { tex: `-${wrapIf(x, x.prec <= ADD || (x.prec === MUL && !x.sub))}`, prec: NEG };
+      }
+      case 'unaryPlus':
+        return this.node(a);
+      case 'multiply': {
+        const l = this.node(a);
+        const r = this.node(b);
+        const lt = wrapIf(l, l.prec < MUL);
+        const rt = wrapIf(r, r.prec < MUL);
+        const dot = !implicit && (l.sub || r.sub || /^[\d-]/.test(rt) || /\\times|\\,\\mathrm/.test(lt));
+        return { tex: `${lt}${dot ? ' \\cdot ' : '\\,'}${rt}`, prec: MUL };
+      }
+      case 'divide': {
+        const top = this.node(unwrap(a));
+        const bottom = this.node(unwrap(b));
+        return { tex: `\\frac{${top.tex}}{${bottom.tex}}`, prec: POW };
+      }
+      case 'pow': {
+        const base = this.node(a);
+        const exp = this.node(unwrap(b));
+        return { tex: `${wrapIf(base, base.prec < ATOM)}^{${exp.tex}}`, prec: POW };
+      }
+      default: {
+        const l = this.node(a);
+        const r = b ? this.node(b) : undefined;
+        return { tex: r ? `${l.tex}\\ \\mathrm{${op}}\\ ${r.tex}` : `${op}${l.tex}`, prec: ADD };
+      }
+    }
+  }
+
+  private call(name: string, args: MathNode[]): T {
+    const lit = name.startsWith(UNIT_CALL_PREFIX) ? this.literals.get(name) : undefined;
+    if (lit) {
+      const inner = this.node(args[0]);
+      return { tex: `${inner.tex}\\,${unitTex(prettyUnitText(lit.unitText))}`, prec: MUL };
+    }
+    const parts = args.map((x) => this.node(x).tex);
+    const list = parts.join(',\\ ');
+    switch (name) {
+      case 'sqrt':
+        return { tex: `\\sqrt{${list}}`, prec: ATOM };
+      case 'abs':
+        return { tex: `\\left|${list}\\right|`, prec: ATOM };
+      case 'norm':
+        return { tex: `\\left\\lVert ${list}\\right\\rVert`, prec: ATOM };
+      case 'floor':
+        return { tex: `\\left\\lfloor ${list}\\right\\rfloor`, prec: ATOM };
+      case 'ceil':
+        return { tex: `\\left\\lceil ${list}\\right\\rceil`, prec: ATOM };
+      case 'exp':
+        return { tex: `e^{${list}}`, prec: POW };
+    }
+    const head = FUNCTION_TEX[name] ?? (OPERATOR_NAMES.has(name) ? `\\operatorname{${name}}` : nameTex(name));
+    return { tex: `${head}\\left(${list}\\right)`, prec: ATOM };
+  }
+}
+
+/** LaTeX for a parsed expression. */
+export function exprTex(p: Parsed, opts: TexOptions = {}): string {
+  return new TexWriter(p.literals, opts.settings ?? DEFAULT_SETTINGS, opts.substitute).node(p.tree).tex;
+}
+
+/** LaTeX for one node of a parsed expression (used for table headers). */
+export function nodeTex(node: MathNode, literals: Map<string, Literal>, opts: TexOptions = {}): string {
+  return new TexWriter(literals, opts.settings ?? DEFAULT_SETTINGS, opts.substitute).node(node).tex;
+}
