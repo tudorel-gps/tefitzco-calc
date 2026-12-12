@@ -9,6 +9,7 @@ import {
   type Value,
   isUnit,
   isVector,
+  isMatrix,
   isDimensionless,
   dimsOf,
   findDimension,
@@ -154,7 +155,7 @@ function choose(v: Scalar, settings: FormatSettings, opts: FormatOptions): Choic
   }
 
   const dim = findDimension(dimsOf(v));
-  if (!dim) return { x: siValue(v), unit: siUnitText(dimsOf(v)) };
+  if (!dim) return powerOfNamed(v, settings) ?? { x: siValue(v), unit: siUnitText(dimsOf(v)) };
 
   if (dim.prefixable && settings.notation === 'auto') {
     const base = dim.prefixUnit ?? dim.unit;
@@ -173,6 +174,29 @@ function choose(v: Scalar, settings: FormatSettings, opts: FormatOptions): Choic
   }
 
   return { x: v.toNumber(dim.unit), unit: prettyUnitText(dim.unit), mathUnit: dim.unit };
+}
+
+/**
+ * A square or cube of a named quantity (S², V², A³, as a determinant gives):
+ * written as such, not in SI base units (s⁶·A⁴/(kg²·m⁴)).
+ */
+function powerOfNamed(v: Unit, settings: FormatSettings): Choice | undefined {
+  const dims = dimsOf(v);
+  for (const p of [2, 3]) {
+    const dim = findDimension(dims.map((x) => x / p));
+    // Only for a unit with a plain name (S², V²): m⁴ stays m⁴, not (m²)².
+    if (!dim || dims.every((x) => x === 0) || !/^[A-Za-zΩ]+$/.test(dim.unit)) continue;
+    const base = dim.prefixUnit ?? dim.unit;
+    const plain = `${dim.unit}^${p}`;
+    if (!dim.prefixable || settings.notation !== 'auto') return { x: v.toNumber(plain), unit: prettyUnitText(plain), mathUnit: plain };
+    const x = v.toNumber(`${base}^${p}`);
+    if (x === 0) return { x: 0, unit: prettyUnitText(plain), mathUnit: plain };
+    const root = Math.abs(x) ** (1 / p);
+    const wanted = Math.max(-15, Math.min(dim.maxPrefix ?? 12, Math.floor(exponentOf(Number(root.toPrecision(clampSig(settings.sigFigs)))) / 3) * 3));
+    const unit = `${PREFIXES[wanted]}${base}^${p}`;
+    return { x: x / 10 ** (wanted * p), unit: prettyUnitText(unit), mathUnit: unit };
+  }
+  return undefined;
 }
 
 /** Longest vector shown in full; longer ones are shortened with "…". */
@@ -273,8 +297,32 @@ function complexTex(v: Scalar, settings: FormatSettings, opts: FormatOptions): s
   return c.unit ? `\\left(${body}\\right)${unit}` : body;
 }
 
+/** Largest matrix shown in full; bigger ones show their first rows and columns and "…". */
+export const MAX_MATRIX = 8;
+
+/** The cells of a matrix as text (or LaTeX), with one shared unit if every entry has the same kind. */
+function matrixCells(m: Scalar[][], settings: FormatSettings, opts: FormatOptions, tex = false): { rows: string[][]; unit: string } {
+  const all = m.flat();
+  const unit = opts.target ?? commonUnit(all, settings);
+  const cell = (s: Scalar) => {
+    if (unit) {
+      const x = choose(s, settings, { target: unit }).x;
+      return tex ? numberTex(x, settings) : formatNumber(x, settings);
+    }
+    return tex ? valueTex(s, settings, opts) : formatValue(s, settings, opts);
+  };
+  const cut = <T,>(xs: T[]) => (xs.length > MAX_MATRIX ? [...xs.slice(0, MAX_MATRIX - 1), undefined] : xs);
+  const dots = tex ? '\\ldots' : '…';
+  const rows = cut(m).map((r) => (r === undefined ? cut(m[0]).map(() => (tex ? '\\vdots' : '⋮')) : cut(r).map((s) => (s === undefined ? dots : cell(s)))));
+  return { rows, unit: unit ? prettyUnitText(unit) : '' };
+}
+
 /** Format any value (number, quantity or vector) as display text. */
 export function formatValue(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  if (isMatrix(v)) {
+    const m = matrixCells(v, settings, opts);
+    return join(`[${m.rows.map((r) => r.join(', ')).join('; ')}]`, m.unit);
+  }
   if (isVector(v) && v.some(isComplexScalar)) {
     return `[${shownItems(v).map((s) => (s === undefined ? '…' : formatValue(s, settings, opts))).join(', ')}]`;
   }
@@ -332,6 +380,12 @@ export function numberTex(x: number, settings: FormatSettings = DEFAULT_SETTINGS
 
 /** LaTeX for any value. */
 export function valueTex(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  if (isMatrix(v)) {
+    const m = matrixCells(v, settings, opts, true);
+    const body = m.rows.map((r) => r.join(' & ')).join(' \\\\ ');
+    const unit = m.unit ? (m.unit === '°' ? '^{\\circ}' : `\\,${unitTex(m.unit)}`) : '';
+    return `\\begin{bmatrix} ${body} \\end{bmatrix}${unit}`;
+  }
   if (!isVector(v) && isComplexScalar(v)) return complexTex(v, settings, opts);
   if (isVector(v)) {
     const col = formatColumn(v, settings, opts.target);

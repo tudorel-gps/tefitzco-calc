@@ -45,7 +45,11 @@ is the first tool of the planned Tefitzco family (see
 - **Uncertainty**: `R = 4.70 ± 0.05 kΩ`, `V = (12.0 ± 0.1) V`, `R_nom ± 1 %`;
   carried through every formula (first order, correlations kept), or
   simulated with `with monte carlo`; results rounded to the right digits.
-- **Solve**: `solve V_C(t) = 0.9 * V_s for t` finds the value numerically.
+- **Solve**: `solve V_C(t) = 0.9 * V_s for t` finds the value numerically;
+  `solve eq1, eq2 for I_1, I_2` solves a linear system (mesh or nodal
+  equations, also with impedances).
+- **Matrices**: `G = [3 mS, -1 mS; -1 mS, 2 mS]`, `G * V`, `inv(G)`,
+  `det(G)`, `transpose(A)`, `linsolve(G, I)`, with units.
 - **Plots**: `plot V_C(t) for t = 0 to 2.5 s`, data against data, straight
   line fits with uncertainties, and export to SVG or PNG.
 - **Measured data**: paste or open a CSV file (`meas = csv`) and use its
@@ -54,7 +58,7 @@ is the first tool of the planned Tefitzco family (see
   files; share a link that contains the whole notebook (nothing is
   uploaded); print or save as PDF for a clean report; export to Markdown.
 - **Example notebooks**: voltage divider, RC circuit, AC circuit with
-  phasors, measurement uncertainty, resistor power rating,
+  phasors, measurement uncertainty, mesh and nodal analysis, resistor power rating,
   beam deflection, unit conversions, each checked against hand calculations.
 - **English and Romanian** interface and error messages, light and dark
   themes, keyboard shortcuts, screen-reader labels.
@@ -221,6 +225,8 @@ Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris 
   `Z = (3 + 4j) Ω`, `V = 5∠30° V`, `ZL(10 mH, 1 kHz)`, `parallel(Z1, Z2)`.
 - Incertitudini: `R = 4.70 ± 0.05 kΩ`, `R_nom ± 1 %`, propagate prin orice
   formulă sau simulate cu `with monte carlo`.
+- Sisteme de ecuații liniare (`solve eq1, eq2 for I_1, I_2`) și matrice
+  cu unități: `inv`, `det`, `transpose`, `linsolve`.
 - Fără cont, fără cookie-uri, fără urmărire: caietele rămân în browserul
   dumneavoastră și în fișierele pe care le salvați.
 - Pornire locală: `npm install`, apoi `npm run dev`.

@@ -32,7 +32,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
   2026-12-12), in this order, each committed and pushed when done:
   1. Complex numbers and phasors (done).
   2. Uncertainty propagation (done).
-  3. Solving: linear systems, matrices.
+  3. Solving: linear systems, matrices (done).
   4. Numerical tools: integral, derivative, interpolation, min/max,
      statistics.
   5. Library of electronics formulas and templates.
@@ -149,6 +149,10 @@ sub-path.
   `5 km/h` is a speed; `5 km / h` is 5 km divided by the variable `h`.
 - A bare unit name with no number before it is not a unit: `V / 2` with no
   variable `V` is an error that says to write `1 V`.
+- Matrices: `[1, 2; 3, 4]` (a semicolon starts a row) or `[[1, 2], [3, 4]]`;
+  `A[i, j]` is one entry, `A[i]` a row. `*` is the matrix product.
+- Systems: `solve eq1, eq2 for x, y [near gx, gy]`: equations and starting
+  values are separated by commas outside brackets.
 - `expr to unit` converts: `5 km/h to m/s`, `τ to ms`, `100 °C to °F`.
 - `#` starts a note line; after a calculation it starts a comment.
 - `f(x) = x^2 + 1` or `P(V, R) = V^2 / R` defines a function. Its formula may
@@ -320,6 +324,40 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   minus), `\overline{V}` for conj, `\operatorname{Re}`, `\arg`,
   `Z_1 \parallel Z_2` for parallel. `ZL`/`ZC` are typeset as operator
   names, not as Z_L, which would look like a variable.
+
+### Matrices and linear systems (Stage 5)
+
+- **Values**: a matrix is `Scalar[][]` (rows of equal length); `Value` is a
+  scalar, a vector or a matrix. `isVector` is true only for a flat list.
+  Entries may have units and be complex. `+ −` work entry by entry (or
+  with one value), `*` is the matrix product (a vector on the right is a
+  column, on the left a row), `/` only by a single value, `^n` for whole n.
+- **Units in inverse, det, linsolve** (`src/engine/matrix.ts`): only
+  matrices whose entry (i, j) has unit (row i) × (column j) are accepted;
+  that is exactly what a system matrix of equations made of like terms
+  looks like. Then inv(A)ⱼᵢ has unit 1/unit(Aᵢⱼ), det(A) the product of
+  the diagonal units, and xⱼ in A·x = b the unit bᵢ / Aᵢⱼ. Anything else is
+  refused with a message rather than given a meaningless unit.
+- **Numerics**: Gaussian elimination with partial pivoting in complex
+  numbers on an equilibrated copy (rows and columns scaled to a largest
+  entry of 1), so kΩ next to µS is fine. A pivot below 10⁻¹² (after
+  scaling) counts as singular; det then returns 0.
+- **Systems by name** (`src/engine/system.ts`): the unknowns' units are
+  inferred from the equations by walking each side and recording, for
+  every + −, that both parts have the same unit; these conditions are
+  linear in the unknown exponents and are solved per SI base unit. A
+  plain `0` fits any unit (`... = 0`). If inference is not possible (the
+  unknown inside a function it can't see through), the message asks for
+  `near` values, which then set the units. The equations are then
+  evaluated at s = 0 and at each unit vector to get A and b; one more
+  point checks linearity (relative 10⁻⁷), so nonlinear systems are
+  refused instead of answered wrongly. Uncertainty propagates per unknown
+  (each is propagated before any is stored, so one unknown never stands
+  in for another).
+- **Display**: a matrix shows as `[1, 2; 3, 4]` with a shared unit when
+  all entries have one kind, and as a bracketed matrix in TeX. A square
+  or cube of a named unit is now written as such (5 mS², 6 V²), where it
+  used to be SI base units.
 
 ### Uncertainty (Stage 5)
 
@@ -550,6 +588,10 @@ left − right = 0:
   values or data-table columns; a Monte Carlo line took roughly 50–100 ms
   in Node on the development machine, and it runs again on every
   recalculation.
+- Matrices: no eigenvalues, no rank or least squares for non-square
+  systems, at most 8 rows/columns shown (bigger ones are cut with ⋮/…),
+  no uncertainty for matrix results. Systems by name are linear only;
+  a nonlinear system must be solved one equation at a time.
 - `°C` arithmetic follows math.js: `20 °C + 5 °C = 25 °C` treats the second
   value as a difference. There is no separate "temperature difference" unit.
 - `5 m/t`, with no spaces, reads `t` as tonne. Spaces around `/` mean the

@@ -16,8 +16,16 @@
 
 import { M } from './messages';
 import type { Unit } from 'mathjs';
-import { math, type Scalar, type Value, isUnit, isVector, isDimensionless, dimsOf, sameDims, findDimension, DIMENSIONS } from './units';
+import { math, type Scalar, type Value, isUnit, isDimensionless, dimsOf, sameDims, findDimension, DIMENSIONS } from './units';
 import { CalcError, type EvalContext, type Parsed, evaluateParsed, evaluateExpression, parseExpression, toSINumber, namesUsed, described } from './evaluate';
+
+/** The uncertainty map without the unknowns (an older value with ± must not stand in for them). */
+export function withoutNames<T>(m: Map<string, T> | undefined, names: string[]): Map<string, T> | undefined {
+  if (!m || !names.some((n) => m.has(n))) return m;
+  const out = new Map(m);
+  names.forEach((n) => out.delete(n));
+  return out;
+}
 
 export interface Solution {
   value: Scalar;
@@ -48,7 +56,7 @@ interface Residual {
 const TOL = 1e-9;
 
 function asScalar(v: Value): Scalar {
-  if (isVector(v)) throw new CalcError(M().solveVector);
+  if (Array.isArray(v)) throw new CalcError(M().solveVector);
   return v;
 }
 
@@ -141,7 +149,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
   const residual = (x: Scalar): Residual | null => {
     const scope = new Map(ctx.scope);
     scope.set(unknown, x);
-    const c: EvalContext = { ...ctx, scope };
+    const c: EvalContext = { ...ctx, scope, uncertain: withoutNames(ctx.uncertain, [unknown]) };
     let a: Scalar;
     let b: Scalar;
     try {
@@ -150,7 +158,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
     } catch {
       return null;
     }
-    if (!sameDims(dimsOf(a), dimsOf(b))) return null;
+    if (a !== 0 && b !== 0 && !sameDims(dimsOf(a), dimsOf(b))) return null; // a plain 0 fits any unit
     const na = toSINumber(a);
     const nb = toSINumber(b);
     if (!Number.isFinite(na) || !Number.isFinite(nb)) return null;

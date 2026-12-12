@@ -23,6 +23,13 @@ uses [Semantic Versioning](https://semver.org/).
   `solve`, with correlations kept; `with monte carlo` for a seeded
   simulation; results rounded by the usual rule; new example
   "Measurement uncertainty".
+- Matrices: `[1, 2; 3, 4]`, product, `transpose`, `det`, `inv`, `A^-1`,
+  `trace`, `identity`, `linsolve(A, b)`, `A[i, j]`; units and complex
+  entries are handled (a conductance matrix inverts to resistances).
+- Systems of linear equations by name: `solve eq1, eq2 for x, y`, with the
+  units of the unknowns worked out from the equations; complex
+  coefficients; uncertainty carried through. New example "Mesh and nodal
+  analysis".
 
 ### Changed
 
@@ -30,6 +37,9 @@ uses [Semantic Versioning](https://semver.org/).
   other uncertainties: 1 significant figure in the uncertainty, 2 when it
   starts with 1 or 2.
 - "(solved numerically)" is now translated.
+- Squares and cubes of named units are shown as such (`6 V²`, `5 mS²`)
+  rather than in SI base units.
+- In `solve`, a plain `0` on one side fits a side with any unit.
 
 ## [0.1.0] - 2026-12-12
 

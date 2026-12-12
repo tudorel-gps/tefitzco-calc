@@ -114,7 +114,7 @@ const FUNCTION_TEX: Record<string, string> = {
   arg: '\\arg', phase: '\\arg', re: '\\operatorname{Re}', im: '\\operatorname{Im}', ZL: '\\operatorname{ZL}', ZC: '\\operatorname{ZC}',
 };
 
-const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2', 'slope', 'intercept', 'polar', 'series']);
+const OPERATOR_NAMES = new Set(['sum', 'mean', 'length', 'dot', 'cross', 'round', 'atan2', 'slope', 'intercept', 'polar', 'series', 'trace', 'identity', 'linsolve']);
 
 function paren(t: T): string {
   return `\\left(${t.tex}\\right)`;
@@ -173,8 +173,15 @@ class TexWriter {
         return this.operator(n.fn as string, n.op as string, n.args as MathNode[], !!n.implicit);
       case 'FunctionNode':
         return this.call((n.fn as { name?: string }).name ?? '', n.args as MathNode[]);
-      case 'ArrayNode':
-        return { tex: `\\left[${(n.items as MathNode[]).map((i) => this.node(i).tex).join(',\\ ')}\\right]`, prec: ATOM };
+      case 'ArrayNode': {
+        const items = n.items as MathNode[];
+        if (items.length && items.every((i) => i.type === 'ArrayNode')) {
+          // [1, 2; 3, 4]: a matrix.
+          const rows = items.map((r) => ((r as unknown as { items: MathNode[] }).items).map((i) => this.node(i).tex).join(' & '));
+          return { tex: `\\begin{bmatrix} ${rows.join(' \\\\ ')} \\end{bmatrix}`, prec: ATOM };
+        }
+        return { tex: `\\left[${items.map((i) => this.node(i).tex).join(',\\ ')}\\right]`, prec: ATOM };
+      }
       case 'RangeNode': {
         const a = this.node(n.start as MathNode).tex;
         const b = this.node(n.end as MathNode).tex;
@@ -305,6 +312,12 @@ class TexWriter {
         return { tex: `e^{${this.exponent(args[0]).tex}}`, prec: POW };
       case 'conj':
         return { tex: `\\overline{${list}}`, prec: ATOM };
+      case 'transpose':
+        return { tex: `${wrapIf(this.node(args[0]), this.node(args[0]).prec < ATOM)}^{\\mathsf{T}}`, prec: POW };
+      case 'inv':
+        return { tex: `${wrapIf(this.node(args[0]), this.node(args[0]).prec < ATOM)}^{-1}`, prec: POW };
+      case 'det':
+        return { tex: `\\det ${wrapIf(this.node(args[0]), this.node(args[0]).prec < ATOM)}`, prec: MUL };
       case 'parallel':
         // Z₁ ∥ Z₂: the usual way to write impedances in parallel.
         if (args.length > 1) return { tex: args.map((x) => wrapIf(this.node(x), this.node(x).prec <= ADD)).join(' \\parallel '), prec: ADD };

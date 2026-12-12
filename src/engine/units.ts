@@ -9,15 +9,21 @@ export const math = create(all, { predictable: true });
 
 /** A single number or quantity. */
 export type Scalar = number | Complex | Unit;
-/** What a line or name can hold: a scalar or a vector (list) of scalars. */
-export type Value = Scalar | Scalar[];
+/** A matrix: a list of rows of equal length. */
+export type Matrix = Scalar[][];
+/** What a line or name can hold: a scalar, a vector (list) of scalars, or a matrix. */
+export type Value = Scalar | Scalar[] | Matrix;
 
 export function isUnit(v: unknown): v is Unit {
   return typeof v === 'object' && v !== null && (v as { type?: string }).type === 'Unit';
 }
 
 export function isVector(v: Value): v is Scalar[] {
-  return Array.isArray(v);
+  return Array.isArray(v) && !Array.isArray(v[0]);
+}
+
+export function isMatrix(v: Value): v is Matrix {
+  return Array.isArray(v) && Array.isArray(v[0]);
 }
 
 /** Turn the way a person types a unit into the name math.js knows. */
@@ -73,7 +79,7 @@ export function prettyUnitText(text: string): string {
 // MASS, LENGTH, TIME, CURRENT, TEMPERATURE, LUMINOUS_INTENSITY, AMOUNT_OF_SUBSTANCE, ANGLE, BIT
 export type Dims = number[];
 
-const BASE_SYMBOLS = ['kg', 'm', 's', 'A', 'K', 'cd', 'mol', 'rad', 'bit'];
+export const BASE_SYMBOLS = ['kg', 'm', 's', 'A', 'K', 'cd', 'mol', 'rad', 'bit'];
 
 export interface NamedDimension {
   name: string; // plain-language name: "voltage"
@@ -133,6 +139,7 @@ export const DIMENSIONS: NamedDimension[] = [
 ];
 
 export function dimsOf(v: Value): Dims {
+  if (isMatrix(v)) return dimsOf(v[0][0]);
   if (isVector(v)) return v.length ? dimsOf(v[0]) : d();
   return isUnit(v) ? [...v.dimensions] : d();
 }
@@ -165,6 +172,7 @@ export function siUnitText(dims: Dims): string {
 
 /** Plain-language description of what kind of quantity this is. */
 export function describeKind(v: Value): string {
+  if (isMatrix(v)) return M().matrixOf(v.length, v[0].length);
   if (isVector(v)) return M().vectorOf(v.length);
   if (!isUnit(v) || isDimensionless(v)) return M().plainNumber;
   const nd = findDimension(dimsOf(v));

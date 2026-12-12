@@ -44,8 +44,9 @@ describe('vectors', () => {
     expect(last(['length([5, 6, 7])']).display).toBe('3');
   });
 
-  it('matrices are not supported yet', () => {
-    expect(last(['[[1, 2], [3, 4]]']).error).toMatch(/matrices/);
+  it('a list of lists is a matrix; lists inside a matrix are refused', () => {
+    expect(last(['[[1, 2], [3, 4]]']).display).toBe('[1, 2; 3, 4]');
+    expect(last(['[[[1]], [[2]]]']).error).toBeTruthy();
   });
 });
 

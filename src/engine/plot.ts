@@ -15,7 +15,7 @@
 
 import { M } from './messages';
 import type { MathNode } from 'mathjs';
-import { math, type Scalar, type Value, isUnit, isVector, dimsOf, findDimension } from './units';
+import { math, type Scalar, type Value, isUnit, isVector, isMatrix, dimsOf, findDimension } from './units';
 import { CalcError, evaluateParsed, parseExpression, described, realOnly, type EvalContext } from './evaluate';
 import { axisUnit, niceTicks, tickLabels, unitLabel } from './axis';
 import { fitLine, fitLineNumbers, formatUncertain } from './fit';
@@ -146,7 +146,7 @@ function isData(tree: MathNode): boolean {
 
 function scalarAt(text: string, what: 'start' | 'end', ctx: EvalContext): Scalar {
   const v = evaluateParsed(parseExpression(text, false), ctx).value;
-  if (isVector(v)) throw new CalcError(M().rangeEndOne(what, described(v)));
+  if (Array.isArray(v)) throw new CalcError(M().rangeEndOne(what, described(v)));
   return v;
 }
 
@@ -170,6 +170,7 @@ function samples(from: Scalar, to: Scalar, name: string): Scalar[] {
 }
 
 function asColumn(v: Value, n: number, label: string): Scalar[] {
+  if (isMatrix(v)) throw new CalcError(M().vectorPerPoint(label));
   if (!isVector(v)) return Array(n).fill(v);
   if (v.length !== n) throw new CalcError(M().seriesLength(label, v.length, n));
   return v;
@@ -187,7 +188,7 @@ function sweep(text: string, name: string, xs: Scalar[], ctx: EvalContext): (Sca
     const ys = xs.map((x) => {
       try {
         const v = at(x);
-        if (isVector(v)) throw new CalcError(M().vectorPerPoint(text));
+        if (Array.isArray(v)) throw new CalcError(M().vectorPerPoint(text));
         return v;
       } catch (e) {
         firstError ??= e;

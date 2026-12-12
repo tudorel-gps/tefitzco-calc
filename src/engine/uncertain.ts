@@ -21,7 +21,7 @@
 // gives the same result every time.
 
 import type { Unit } from 'mathjs';
-import { math, type Scalar, type Value, isUnit, isVector, dimsOf, sameDims } from './units';
+import { math, type Scalar, type Value, isUnit, dimsOf, sameDims } from './units';
 import { isComplexScalar } from './complex';
 
 export interface UncertainInfo {
@@ -149,7 +149,7 @@ export function propagate(run: () => Value, nominal: Value, monteCarlo: boolean)
   const found = new Set<string>();
   withPerturbation({ kind: 'discover', found }, run);
   if (!found.size) return { kind: 'none' };
-  if (isVector(nominal)) return { kind: 'skipped', reason: 'vector' };
+  if (Array.isArray(nominal)) return { kind: 'skipped', reason: 'vector' };
   if (isComplexScalar(nominal)) return { kind: 'skipped', reason: 'complex' };
 
   const parts = new Map<string, Scalar>();
@@ -157,7 +157,7 @@ export function propagate(run: () => Value, nominal: Value, monteCarlo: boolean)
     for (const source of found) {
       const up = withPerturbation({ kind: 'linear', source, t: H }, run);
       const down = withPerturbation({ kind: 'linear', source, t: -H }, run);
-      if (isVector(up) || isVector(down) || isComplexScalar(up) || isComplexScalar(down)) return { kind: 'failed' };
+      if (Array.isArray(up) || Array.isArray(down) || isComplexScalar(up) || isComplexScalar(down)) return { kind: 'failed' };
       const part = scale(math.subtract(up as Unit, down as Unit) as Scalar, 1 / (2 * H));
       if (siNumber(part) !== 0) parts.set(source, part);
     }
@@ -179,7 +179,7 @@ export function propagate(run: () => Value, nominal: Value, monteCarlo: boolean)
   for (let i = 0; i < MC_SAMPLES; i++) {
     try {
       const v = withPerturbation({ kind: 'sample', i }, run);
-      if (isVector(v) || isComplexScalar(v) || !sameDims(dimsOf(v), dimsOf(nominal))) throw new Error('shape');
+      if (Array.isArray(v) || isComplexScalar(v) || !sameDims(dimsOf(v), dimsOf(nominal as Scalar))) throw new Error('shape');
       const x = siNumber(v);
       if (!Number.isFinite(x)) throw new Error('not finite');
       draws.push(x);

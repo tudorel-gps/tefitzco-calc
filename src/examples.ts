@@ -174,6 +174,39 @@ export const EXAMPLES: Example[] = [
     ],
   },
   {
+    id: 'mesh',
+    title: ['Mesh and nodal analysis', 'Analiza pe ochiuri și pe noduri'],
+    lines: [
+      note(
+        'Two meshes: a 10 V source with R1 in the left mesh, R2 in the right mesh, R3 shared by both',
+        'Două ochiuri: o sursă de 10 V cu R1 în ochiul din stânga, R2 în cel din dreapta, R3 comun',
+      ),
+      'V_1 = 10 V',
+      'R_1 = 1 kΩ',
+      'R_2 = 2 kΩ',
+      'R_3 = 3 kΩ',
+      note(
+        'Kirchhoff\'s voltage law around each mesh (mesh currents clockwise)',
+        'Legea a doua a lui Kirchhoff pe fiecare ochi (curenții de ochi în sens orar)',
+      ),
+      'solve I_1*R_1 + (I_1 - I_2)*R_3 = V_1, (I_2 - I_1)*R_3 + I_2*R_2 = 0 for I_1, I_2',
+      steps('I_R3 = I_1 - I_2'),
+      steps('P_R3 = I_R3^2 * R_3'),
+      '',
+      note(
+        'The same idea in matrix form: node voltages from the conductance matrix, G·V = I',
+        'Aceeași idee sub formă de matrice: tensiunile nodurilor din matricea conductanțelor, G·V = I',
+      ),
+      'G = [3 mS, -1 mS; -1 mS, 2 mS]',
+      'I = [10 mA, 0 mA]',
+      'V = linsolve(G, I)',
+      'det(G)',
+      'inv(G)',
+      note('Check: G·V gives the source currents back', 'Verificare: G·V redă curenții surselor'),
+      'G * V',
+    ],
+  },
+  {
     id: 'power',
     title: ['Resistor power rating', 'Puterea nominală a rezistoarelor'],
     lines: [

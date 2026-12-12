@@ -34,6 +34,7 @@ import { DEFAULT_SETTINGS, formatColumn, formatValue, formatMeasured, measuredTe
 import { propagate, MC_SAMPLES, type UncertainInfo, type Propagated } from './uncertain';
 import { exprTex, nameTex, nodeTex } from './tex';
 import { solveEquation } from './solve';
+import { solveSystem } from './system';
 import { parseCsv, CsvError, type DataTable } from './csv';
 import { evaluatePlot, parsePlotSpec, type PlotResult } from './plot';
 
@@ -111,7 +112,7 @@ function applyUncertainty(
 const NAME = '[A-Za-z_\\u00B5\\u0370-\\u03FF][A-Za-z0-9_\\u00B5\\u0370-\\u03FF]*';
 const ASSIGNMENT = new RegExp(`^(${NAME})\\s*=(?!=)(.*)$`);
 const FUNCTION_DEF = new RegExp(`^(${NAME})\\s*\\(\\s*((?:${NAME})(?:\\s*,\\s*${NAME})*)?\\s*\\)\\s*=(?!=)(.*)$`);
-const SOLVE = new RegExp(`^solve\\s+(.+?)\\s+for\\s+(${NAME})(?:\\s+near\\s+(.+))?$`);
+const SOLVE = new RegExp(`^solve\\s+(.+?)\\s+for\\s+(${NAME}(?:\\s*,\\s*${NAME})*)(?:\\s+near\\s+(.+))?$`);
 const TABLE = /^table\s*\((.*)\)$/;
 const DATA = new RegExp(`^(${NAME})\\s*=\\s*csv$`);
 const PLOT = /^plot(?:\s+(.*))?$/;
@@ -128,6 +129,12 @@ interface Classified {
   guess?: string;
 }
 
+/** The names a line defines: one, or several for "solve ... for x, y". */
+function namesDefined(line: Classified): string[] {
+  if (line.kind === 'solve' && line.params) return line.params;
+  return line.name ? [line.name] : [];
+}
+
 /** Remove a trailing "# comment" from a calculation line. */
 function stripComment(line: string): string {
   const i = line.indexOf('#');
@@ -141,7 +148,11 @@ function classify(raw: string): Classified {
   const text = stripComment(trimmed);
   if (!text) return { kind: 'empty', text: '' };
   let m = SOLVE.exec(text);
-  if (m) return { kind: 'solve', text: m[1], name: normalizeName(m[2]), guess: m[3] };
+  if (m) {
+    const names = m[2].split(',').map((x) => normalizeName(x.trim()));
+    if (names.length > 1) return { kind: 'solve', text: m[1], name: names.join(', '), params: names, guess: m[3] };
+    return { kind: 'solve', text: m[1], name: names[0], guess: m[3] };
+  }
   m = TABLE.exec(text);
   if (m) return { kind: 'table', text: m[1] };
   m = PLOT.exec(text);
@@ -265,7 +276,7 @@ function evaluateLines(
 
     const definedBelow = new Map<string, number>();
     parsed.forEach((p, j) => {
-      if (j > index && p.name && !definedBelow.has(p.name)) definedBelow.set(p.name, j + 1);
+      for (const name of namesDefined(p)) if (j > index && !definedBelow.has(name)) definedBelow.set(name, j + 1);
     });
     const ctx: EvalContext = { scope, functions, definedBelow, failed, tables, uncertain, lineId: `L${index + 1}` };
     const result: LineResult = { kind: line.kind, name: line.name };
@@ -309,6 +320,38 @@ function evaluateLines(
         }
 
         case 'solve': {
+          if (line.params) {
+            // A system: solve a = b, c = d for x, y
+            const names = line.params;
+            if (new Set(names).size !== names.length) throw new CalcError(M().duplicateParameter);
+            names.forEach((q) => checkName(q, 'variable'));
+            const sys = solveSystem(line.text, names, line.guess, ctx);
+            const shown: string[] = [];
+            const texParts: string[] = [];
+            const notes = new Set<string>();
+            // Uncertain inputs: every unknown is propagated before any of them is stored.
+            const props = sys.values.map((v, j) => propagate(() => solveSystem(line.text, names, line.guess, ctx).values[j], v, false));
+            sys.values.forEach((v, j) => {
+              const prop = props[j];
+              const part: LineResult = { kind: 'solve' };
+              const u = applyUncertainty(prop, v, part, settings, {});
+              if (u.note) notes.add(u.note);
+              shown.push(`${names[j]} = ${part.display ?? formatValue(v, settings)}`);
+              texParts.push(`${nameTex(names[j])} = ${u.info ? measuredTex(u.value as Scalar, part.uncertainty!, settings) : valueTex(v, settings)}`);
+              scope.set(names[j], v);
+              if (u.info) uncertain.set(names[j], u.info);
+              else uncertain.delete(names[j]);
+              tables.delete(names[j]);
+              failed.delete(names[j]);
+            });
+            result.value = sys.values;
+            result.display = shown.join(', ');
+            const eqs = sys.equations.map((e) => `${exprTex(e.lhs, { settings })} &= ${exprTex(e.rhs, { settings })}`);
+            result.tex =
+              `\\left\\{\\begin{aligned} ${eqs.join(' \\\\ ')} \\end{aligned}\\right.` +
+              `\\quad\\Rightarrow\\quad ${texParts.join(',\\quad ')}${[...notes].map(texNote).join('')}`;
+            break;
+          }
           const name = line.name!;
           checkName(name, 'variable');
           const sol = solveEquation(line.text, name, line.guess, ctx);
@@ -432,12 +475,12 @@ function evaluateLines(
       result.value = undefined;
       result.display = undefined;
       result.texSteps = undefined;
-      if (line.name) {
-        scope.delete(line.name);
-        uncertain.delete(line.name);
-        functions.delete(line.name);
-        tables.delete(line.name);
-        failed.set(line.name, index + 1);
+      for (const name of namesDefined(line)) {
+        scope.delete(name);
+        uncertain.delete(name);
+        functions.delete(name);
+        tables.delete(name);
+        failed.set(name, index + 1);
       }
       if (!result.tex && p) result.tex = `${lhsTex ? `${lhsTex} = ` : ''}${exprTex(p, { settings })}`;
     }

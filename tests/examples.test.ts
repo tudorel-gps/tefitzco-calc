@@ -18,6 +18,30 @@ function run(id: string, lang: Lang = 'en') {
   return { d, results, at };
 }
 
+describe('Mesh and nodal analysis', () => {
+  // Meshes: (R1 + R3)·I1 − R3·I2 = V1 → 4k·I1 − 3k·I2 = 10; −R3·I1 + (R2 + R3)·I2 = 0 → I1 = 5/3·I2.
+  // 4k·(5/3)·I2 − 3k·I2 = (11/3)k·I2 = 10 → I2 = 30/11 mA = 2.727 mA, I1 = 50/11 mA = 4.545 mA.
+  const { at } = run('mesh');
+
+  it('mesh currents I1 = 50/11 mA, I2 = 30/11 mA', () => {
+    expect(at('solve I_1*R_1 + (I_1 - I_2)*R_3 = V_1, (I_2 - I_1)*R_3 + I_2*R_2 = 0 for I_1, I_2').display).toBe(
+      'I_1 = 4.545 mA, I_2 = 2.727 mA',
+    );
+  });
+
+  it('current in R3 = 20/11 mA = 1.818 mA; power (20/11 mA)²·3 kΩ = 1200/121 mW = 9.917 mW', () => {
+    expect(at('I_R3 = I_1 - I_2').display).toBe('1.818 mA');
+    expect(at('P_R3 = I_R3^2 * R_3').display).toBe('9.917 mW');
+  });
+
+  it('nodes: G·V = I with G = [3, −1; −1, 2] mS, I = [10, 0] mA → V = [4, 2] V; det = 5 mS²', () => {
+    expect(at('V = linsolve(G, I)').display).toBe('[4, 2] V');
+    expect(at('det(G)').display).toBe('5 mS²');
+    expect(at('inv(G)').display).toBe('[400, 200; 200, 600] Ω');
+    expect(at('G * V').display).toBe('[10, 0] mA');
+  });
+});
+
 describe('AC circuit with phasors', () => {
   // V_s = 10∠0° V, f = 1 kHz, R = 100 Ω, L = 10 mH, C = 1 µF.
   // X_L = 2π·1000·0.01 = 62.832 Ω; X_C = 1/(2π·1000·10⁻⁶) = 159.155 Ω.

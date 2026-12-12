@@ -13,8 +13,10 @@ import {
   math,
   type Scalar,
   type Value,
+  type Matrix,
   isUnit,
   isVector,
+  isMatrix,
   isDimensionless,
   dimsOf,
   sameDims,
@@ -41,6 +43,7 @@ import {
   isZeroScalar,
 } from './complex';
 import { perturbed, type UncertainInfo } from './uncertain';
+import { determinant, inverse, linsolve, checkSquare } from './matrix';
 
 /** An error meant to be shown to the person as-is. */
 export class CalcError extends Error {}
@@ -102,7 +105,14 @@ export function described(v: Value): string {
 }
 
 function mapValue(v: Value, f: (s: Scalar) => Scalar): Value {
+  if (isMatrix(v)) return v.map((r) => r.map(f));
   return isVector(v) ? v.map(f) : f(v);
+}
+
+/** Every scalar in a value, in reading order. */
+function scalarsOf(v: Value): Scalar[] {
+  if (isMatrix(v)) return v.flat();
+  return isVector(v) ? v : [v];
 }
 
 /**
@@ -118,7 +128,7 @@ function normalize(v: Value): Value {
 }
 
 function checkFinite(v: Value, what: string): Value {
-  for (const s of isVector(v) ? v : [v]) {
+  for (const s of scalarsOf(v)) {
     const { re, im } = siParts(s);
     if (Number.isNaN(re) || Number.isNaN(im)) throw new CalcError(M().noRealResult(what));
     if (!Number.isFinite(re) || !Number.isFinite(im)) throw new CalcError(M().infinite(what));
@@ -132,7 +142,7 @@ export function realOnly(s: Scalar): void {
 }
 
 function scalarOnly(v: Value, fn: string): Scalar {
-  if (isVector(v)) throw new CalcError(M().needsSingle(fn, describeKind(v)));
+  if (Array.isArray(v)) throw new CalcError(M().needsSingle(fn, describeKind(v)));
   return v;
 }
 
@@ -176,7 +186,7 @@ function arity(fn: string, args: Value[], n: number): void {
 
 /** All arguments as one flat list: sum(1, 2, 3) and sum([1, 2, 3]) are the same. */
 function flatten(args: Value[], fn: string): Scalar[] {
-  const out = args.flatMap((a) => (isVector(a) ? a : [a]));
+  const out = args.flatMap(scalarsOf);
   if (!out.length) throw new CalcError(M().atLeastOne(fn));
   return out;
 }
@@ -231,7 +241,7 @@ function broadcast(a: Value, b: Value, f: (x: Scalar, y: Scalar) => Scalar): Val
   }
   if (isVector(a)) return a.map((x) => f(x, b as Scalar));
   if (isVector(b)) return b.map((y) => f(a as Scalar, y));
-  return f(a, b);
+  return f(a as Scalar, b as Scalar);
 }
 
 function operate(fn: string, op: string, args: Value[]): Value {
@@ -242,8 +252,78 @@ function operate(fn: string, op: string, args: Value[]): Value {
     case 'unaryPlus':
       return a;
     default:
-      return broadcast(a, b, (x, y) => scalarOp(fn, op, x, y));
+      if (isMatrix(a) || isMatrix(b)) return matrixOperate(fn, op, a, b);
+      return broadcast(a, b, (x, y) => scalarOp(fn, op, x as Scalar, y as Scalar));
   }
+}
+
+// ---- matrices -------------------------------------------------------------------
+
+function dot(row: Scalar[], col: Scalar[]): Scalar {
+  return row.map((x, k) => scalarOp('multiply', '*', x, col[k])).reduce((s, t) => addOrSubtract('add', s, t));
+}
+
+function matmul(a: Matrix, b: Matrix): Matrix {
+  if (a[0].length !== b.length) throw new CalcError(M().matrixShapes('multiply', describeKind(a), describeKind(b)));
+  return a.map((row) => b[0].map((_, j) => dot(row, b.map((r) => r[j]))));
+}
+
+export function identityMatrix(n: number): Matrix {
+  return Array.from({ length: n }, (_r, i) => Array.from({ length: n }, (_c, j) => (i === j ? 1 : 0)));
+}
+
+/**
+ * + − between matrices of one size (or with a single value); * is the
+ * matrix product (a vector counts as a column on the right, a row on the
+ * left); / by a single value; ^ by a whole number for a square matrix.
+ */
+function matrixOperate(fn: string, op: string, a: Value, b: Value): Value {
+  const elementwise = (f: (x: Scalar, y: Scalar) => Scalar): Value => {
+    if (isMatrix(a) && isMatrix(b)) {
+      if (a.length !== b.length || a[0].length !== b[0].length) {
+        throw new CalcError(M().matrixShapes(fn === 'subtract' ? 'subtract' : 'add', describeKind(a), describeKind(b)));
+      }
+      return a.map((r, i) => r.map((x, j) => f(x, b[i][j])));
+    }
+    if (isVector(a) || isVector(b)) throw new CalcError(M().matrixShapes(fn === 'subtract' ? 'subtract' : 'add', describeKind(a), describeKind(b)));
+    return isMatrix(a) ? a.map((r) => r.map((x) => f(x, b as Scalar))) : (b as Matrix).map((r) => r.map((y) => f(a as Scalar, y)));
+  };
+  switch (fn) {
+    case 'add':
+    case 'subtract':
+      return elementwise((x, y) => addOrSubtract(fn, x, y));
+    case 'multiply': {
+      if (isMatrix(a) && isMatrix(b)) return matmul(a, b);
+      if (isMatrix(a) && isVector(b)) {
+        if (a[0].length !== b.length) throw new CalcError(M().matrixShapes('multiply', describeKind(a), describeKind(b)));
+        return a.map((row) => dot(row, b));
+      }
+      if (isVector(a) && isMatrix(b)) {
+        if (a.length !== b.length) throw new CalcError(M().matrixShapes('multiply', describeKind(a), describeKind(b)));
+        return b[0].map((_, j) => dot(a, b.map((r) => r[j])));
+      }
+      return elementwise((x, y) => scalarOp('multiply', '*', x, y));
+    }
+    case 'divide':
+      if (isMatrix(b)) throw new CalcError(M().matrixDivide);
+      return elementwise((x, y) => scalarOp('divide', '/', x, y));
+    case 'pow': {
+      const m = a as Matrix;
+      if (!isMatrix(a) || Array.isArray(b) || typeof b !== 'number' || !Number.isInteger(b)) throw new CalcError(M().matrixPower);
+      checkSquare(m, '^');
+      const base = b < 0 ? inverse(m) : m;
+      let out: Matrix = identityMatrix(m.length);
+      for (let k = 0; k < Math.abs(b); k++) out = matmul(out, base);
+      return out;
+    }
+    default:
+      throw new CalcError(M().operatorUnsupported(op));
+  }
+}
+
+function matrixArg(v: Value, fn: string): Matrix {
+  if (!isMatrix(v)) throw new CalcError(M().needsMatrix(fn, described(v)));
+  return v;
 }
 
 // ---- functions --------------------------------------------------------------
@@ -274,6 +354,14 @@ function sum(args: Value[], name: string): Scalar {
 function vectorArg(v: Value, fn: string): Scalar[] {
   if (!isVector(v)) throw new CalcError(M().needsVector(fn, described(v)));
   return v;
+}
+
+/** Turn a list of rows (vectors) into a matrix, checking they have one length. */
+function toMatrix(rows: Value[]): Matrix {
+  if (!rows.every(isVector)) throw new CalcError(M().nestedVectors);
+  const n = (rows[0] as Scalar[]).length;
+  if (!rows.every((r) => (r as Scalar[]).length === n)) throw new CalcError(M().matrixRows);
+  return rows as Matrix;
 }
 
 export const FUNCTIONS: Record<string, Fn> = {
@@ -312,7 +400,41 @@ export const FUNCTIONS: Record<string, Fn> = {
   mean: (args, name) => scalarOp('divide', '/', sum(args, name), flatten(args, name).length),
   length: (args, name) => {
     arity(name, args, 1);
-    return isVector(args[0]) ? args[0].length : 1;
+    return Array.isArray(args[0]) ? args[0].length : 1;
+  },
+
+  // matrices
+  transpose: (args, name) => {
+    arity(name, args, 1);
+    const a = args[0];
+    if (isVector(a)) return a.map((x) => [x]); // a row becomes a column
+    const m = matrixArg(a, name);
+    const t = m[0].map((_, j) => m.map((r) => r[j]));
+    return t[0].length === 1 ? t.map((r) => r[0]) : t;
+  },
+  inv: (args, name) => {
+    arity(name, args, 1);
+    return inverse(matrixArg(args[0], name));
+  },
+  det: (args, name) => {
+    arity(name, args, 1);
+    return determinant(matrixArg(args[0], name));
+  },
+  trace: (args, name) => {
+    arity(name, args, 1);
+    const m = matrixArg(args[0], name);
+    checkSquare(m, name);
+    return m.map((r, i) => r[i]).reduce((s, x) => addOrSubtract('add', s, x));
+  },
+  identity: (args, name) => {
+    arity(name, args, 1);
+    const n = args[0];
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 50) throw new CalcError(M().identitySize);
+    return identityMatrix(n);
+  },
+  linsolve: (args, name) => {
+    arity(name, args, 2);
+    return linsolve(matrixArg(args[0], name), vectorArg(args[1], name));
   },
   dot: (args, name) => {
     arity(name, args, 2);
@@ -371,9 +493,9 @@ export const FUNCTIONS: Record<string, Fn> = {
     // A short (0 Ω) in parallel with anything is a short.
     const zero = all.find(isZeroScalar);
     if (zero !== undefined) return zero;
-    const inverse = sum(all.map((z) => scalarOp('divide', '/', 1, z)), name);
-    if (isZeroScalar(inverse)) throw new CalcError(M().parallelInfinite);
-    return scalarOp('divide', '/', 1, inverse);
+    const reciprocal = sum(all.map((z) => scalarOp('divide', '/', 1, z)), name);
+    if (isZeroScalar(reciprocal)) throw new CalcError(M().parallelInfinite);
+    return scalarOp('divide', '/', 1, reciprocal);
   },
 };
 
@@ -530,8 +652,10 @@ function walk(node: MathNode, w: Walk): Value {
     }
     case 'ArrayNode': {
       const items = (n.items as MathNode[]).map((a) => walk(a, w));
-      if (items.some(isVector)) throw new CalcError(M().nestedVectors);
       if (!items.length) throw new CalcError(M().emptyVector);
+      if (items.some(isMatrix)) throw new CalcError(M().nestedVectors);
+      // [1, 2; 3, 4] or [[1, 2], [3, 4]]: rows of a matrix.
+      if (items.some(isVector)) return toMatrix(items);
       return items as Scalar[];
     }
     case 'RangeNode':
@@ -541,6 +665,15 @@ function walk(node: MathNode, w: Walk): Value {
       if (index.dotNotation) return column(n.object as MathNode, String((index.dimensions[0] as unknown as { value: unknown }).value), w);
       const obj = walk(n.object as MathNode, w);
       const dims = index.dimensions;
+      if (isMatrix(obj)) {
+        // A[i] is row i; A[i, j] is one entry.
+        const at = dims.map((d) => walk(d, w));
+        const [r, c] = [obj.length, obj[0].length];
+        const ok = (x: Value, max: number) => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= max;
+        if (dims.length === 1 && ok(at[0], r)) return obj[(at[0] as number) - 1];
+        if (dims.length === 2 && ok(at[0], r) && ok(at[1], c)) return obj[(at[0] as number) - 1][(at[1] as number) - 1];
+        throw new CalcError(M().matrixIndex(r, c));
+      }
       if (!isVector(obj)) throw new CalcError(M().indexNotVector(described(obj)));
       if (dims.length !== 1) throw new CalcError(M().oneIndex);
       const i = walk(dims[0], w);
@@ -566,7 +699,7 @@ export const PM_PREFIX = '__pm';
 
 function plusMinus(name: string, args: Value[], w: Walk): Value {
   const [l, r] = args;
-  if (isVector(l) || isVector(r)) throw new CalcError(M().pmVector);
+  if (Array.isArray(l) || Array.isArray(r)) throw new CalcError(M().pmVector);
   realOnly(l);
   realOnly(r);
   const kind = name[PM_PREFIX.length];
