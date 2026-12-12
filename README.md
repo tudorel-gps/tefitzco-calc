@@ -1,16 +1,35 @@
 # Tefitzco Calc
 
-A free, open-source engineering calculation notebook with units, running
-entirely in the browser. Write `R1 = 4.7 kΩ`, then `I = 12 V / R1`, and get
-`2.553 mA` typeset like a worked example on paper. Add volts to amps and you
-get a clear error instead of a number.
+**A free, open-source engineering calculation notebook with units that runs entirely in your browser.**
+
+[![CI](https://github.com/tudorel-gps/tefitzco-calc/actions/workflows/ci.yml/badge.svg)](https://github.com/tudorel-gps/tefitzco-calc/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Live demo: **https://calc.tefitzco.com** *(not deployed yet)*
+
+<!-- Screenshots: add the files to docs/screenshots/ and remove this comment.
+![A notebook with typeset results and a plot](docs/screenshots/notebook-light.png)
+![The same notebook in dark mode, in Romanian](docs/screenshots/notebook-dark-ro.png)
+![A printed report saved as PDF](docs/screenshots/report-pdf.png)
+-->
+
+Write `R1 = 4.7 kΩ`, then `I = 12 V / R1`, and get `2.553 mA`, typeset like a
+worked example on paper. Add volts to amps and you get a clear error instead
+of a number.
 
 Source code: https://github.com/tudorel-gps/tefitzco-calc
 
-Made for students. No accounts, no server, no tracking: your notebooks stay
-in your browser and in the files you save.
+## Why this exists
 
-## What it does
+Engineering homework and lab reports are full of small calculations with
+units, and the usual tools are either a pocket calculator that forgets the
+units or a large commercial package. Tefitzco Calc is a small, free tool for
+students that keeps track of units, shows the working, and lets you hand in a
+clean report, without an account and without sending your work anywhere. It
+is the first tool of the planned Tefitzco family (see
+[docs/ECOSYSTEM.md](docs/ECOSYSTEM.md)).
+
+## Features
 
 - **Calculations with units**: SI units and prefixes, common non-SI units
   (psi, hp, BTU, mi, °F...), conversions with `to`, and checks that refuse
@@ -23,18 +42,34 @@ in your browser and in the files you save.
 - **Solve**: `solve V_C(t) = 0.9 * V_s for t` finds the value numerically.
 - **Plots**: `plot V_C(t) for t = 0 to 2.5 s`, data against data, straight
   line fits with uncertainties, and export to SVG or PNG.
-- **Measured data**: paste or open a CSV file (`meas = csv`), use its
+- **Measured data**: paste or open a CSV file (`meas = csv`) and use its
   columns as `meas.I`.
 - **Notebooks**: autosaved in this browser; save and open `.tcalc.json`
   files; share a link that contains the whole notebook (nothing is
   uploaded); print or save as PDF for a clean report; export to Markdown.
 - **Example notebooks**: voltage divider, RC circuit, resistor power rating,
-  beam deflection, unit conversions.
-- English and Romanian, light and dark themes, keyboard shortcuts.
+  beam deflection, unit conversions, each checked against hand calculations.
+- **English and Romanian** interface and error messages, light and dark
+  themes, keyboard shortcuts, screen-reader labels.
+- **Private by design**: no accounts, no cookies, no tracking, no server.
 
-## How to use it
+## Quick start
 
-Open the site and type one calculation per line.
+Use it online at https://calc.tefitzco.com *(once deployed)*, or run it
+locally. You need [Node.js](https://nodejs.org/) 20 or newer.
+
+```
+git clone https://github.com/tudorel-gps/tefitzco-calc.git
+cd tefitzco-calc
+npm install        # install the dependencies (once)
+npm run dev        # dev server with live reload, http://localhost:5173
+npm test           # unit tests
+npm run lint       # code checks
+npm run build      # license files, type check, static site into dist/
+npm run preview    # serve the built dist/ locally, http://localhost:4173
+```
+
+Then type one calculation per line:
 
 ```
 # Ohm's law
@@ -47,99 +82,137 @@ P = V_in * I to mW
 - A unit goes **straight after a number** (`10 mA`, `9.81 m/s^2`). Anywhere
   else a name is a variable, so `V = 12 V` and `m = 2 kg` work.
 - `#` starts a note. `u` may be typed for µ and `ohm` for Ω.
-- **Enter** makes a new line; **Steps** on a line shows the substitution.
-- The **File** menu saves, opens, shares, prints and exports. Press
-  **Ctrl+/** (⌘/ on a Mac) or the ⌨ button for all keyboard shortcuts.
-- The **Help** section under the notebook lists everything a line can do.
+- The **File** menu saves, opens, shares, prints and exports. **Ctrl+/**
+  (⌘/ on a Mac) lists the keyboard shortcuts. The **Help** section under the
+  notebook lists everything a line can do.
 
-Use a decimal point (`4.7`), not a decimal comma, in calculations; CSV files
-with `;` separators may use decimal commas.
+## Project structure
 
-## Limitations
+```
+src/
+  engine/        the calculation engine: pure TypeScript, no DOM
+    notebook.ts    evaluates a notebook line by line
+    evaluate.ts    expressions, unit checks, built-in functions
+    messages.ts    every error message, in English and Romanian
+    plot.ts        plot lines to numbers (no drawing)
+    ...            units, formatting, LaTeX, solver, CSV, fit
+  main.ts        the page: rows, menus, files, sharing, printing
+  i18n.ts        interface text in English and Romanian
+  doc.ts         the notebook file format and share links
+  examples.ts    the example notebooks
+  plotsvg.ts     plots drawn as SVG (also used for export)
+  plotview.ts    a plot under a line, with cursor and export buttons
+  markdown.ts    Markdown export
+  site.ts        REPO_URL, the source-code link in the footer
+tests/           Vitest tests (hand-checked values for the maths)
+scripts/         licenses.mjs writes the third-party license notices
+public/          _headers (security headers), generated license files
+docs/            ECOSYSTEM.md and screenshots
+.github/         CI workflow, issue and pull request templates
+NOTES.md         design decisions, status and known issues
+AGENTS.md        rules for AI coding agents working on this repository
+```
+
+## Roadmap
+
+Planned, not promised; details under "What is next" in [NOTES.md](NOTES.md):
+
+- smaller download (a slimmer math.js build, fonts on demand);
+- errors that point at the exact part of a line;
+- user-defined units (`unit kip = 1000 lbf`);
+- matrices, complex numbers (AC circuits), systems of equations;
+- log axes (Bode plots), error bars, weighted and polynomial fits;
+- the remaining English engine output translated to Romanian.
+
+## Known limitations
 
 - It is a calculator, not a computer algebra system: the solver is
   numerical and finds one root; there is no symbolic simplification.
-- No matrices or complex numbers yet (so no AC phasors), linear plot axes
-  only (no Bode plots), straight-line fits only.
+- No matrices or complex numbers yet, linear plot axes only, straight-line
+  fits only.
 - Keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) are
-  English in both languages. Error messages follow the interface language;
-  plot axis labels and short result summaries are still English.
+  English in both languages. Some plot labels and summaries are still
+  English in the Romanian interface.
+- Use a decimal point (`4.7`) in calculations; CSV files with `;` separators
+  may use decimal commas.
 - Results are shown to a set number of significant figures (4 by default);
   check them before relying on them for anything that matters.
-- Notebooks autosaved in the browser can be lost if browser data is cleared;
+- Notebooks autosaved in the browser are lost if browser data is cleared;
   save a file for anything you want to keep.
 
-Not tested yet:
-
-- printing and "Save as PDF" in **Firefox and Safari** (checked in
-  Chromium-based browsers only);
-- the keyboard shortcuts on a **Mac** (they use ⌘ there);
-- **phones and tablets** (touch editing, the plot cursor);
-- the Content Security Policy in `public/_headers` **on Cloudflare** itself
-  (it was tested locally with the same header).
-
-The full list is in [NOTES.md](NOTES.md) (Known issues).
-
-## Running it locally
-
-Needs Node.js 20 or newer.
-
-```
-git clone https://github.com/tudorel-gps/tefitzco-calc.git
-cd tefitzco-calc
-npm install        # install the dependencies (once)
-npm run dev        # dev server with live reload, http://localhost:5173
-npm run build      # license files, type check, static site into dist/
-npm run preview    # serve the built dist/ locally, http://localhost:4173
-npm test           # unit tests
-```
-
-### The GitHub link
-
-The footer's "Source code on GitHub" link comes from one constant,
-`REPO_URL` in `src/site.ts`. **It must match the real repository name**:
-if the repository is renamed, moved to another account, or you deploy a
-fork, change it there (and the copy in `index.html`, used before the script
-runs; a test checks that the two and this README agree).
-
-The calculation engine (`src/engine/`) is plain TypeScript with no DOM code
-and is covered by the tests in `tests/`. [NOTES.md](NOTES.md) explains how it
-works and why.
+Not tested yet: printing in **Firefox and Safari**, the shortcuts on a
+**Mac**, **phones and tablets**, and the Content Security Policy in
+`public/_headers` **on Cloudflare** (it was tested locally). The full list is
+under "Known issues" in [NOTES.md](NOTES.md).
 
 ## Deploying on Cloudflare Pages
 
 It is a static site, so any static host works. On Cloudflare Pages:
 
-1. Have the repository on GitHub (or GitLab):
-   https://github.com/tudorel-gps/tefitzco-calc or your own copy.
-2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages →
-   Connect to Git**, and pick the repository. If you deploy a fork, change
-   `REPO_URL` (see above) so the footer links to your copy.
-3. Build settings:
-   - Framework preset: **None** (or Vite)
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Environment variable: `NODE_VERSION` = `22` (any version from 20 up)
-4. Save and deploy. Every push to the main branch deploys again; other
-   branches get preview URLs.
-5. Custom domain **calc.tefitzco.com**: in the Pages project, open
-   **Custom domains → Set up a custom domain**, enter `calc.tefitzco.com`,
-   and confirm. If `tefitzco.com` is managed by Cloudflare DNS the record
-   is added for you; otherwise add a `CNAME` record `calc` →
-   `<project>.pages.dev` at your DNS provider. HTTPS is set up
-   automatically once the record is active.
-
-To deploy from your computer instead: `npm run build`, then
-`npx wrangler pages deploy dist` (it asks you to log in to Cloudflare).
+1. In the Cloudflare dashboard: **Workers & Pages → Create → Pages →
+   Connect to Git**, and pick the repository.
+2. Build settings: framework preset **None** (or Vite), build command
+   `npm run build`, build output directory `dist`, environment variable
+   `NODE_VERSION` = `22`.
+3. Save and deploy. Every push to `main` deploys again; other branches get
+   preview URLs.
+4. Custom domain **calc.tefitzco.com**: in the Pages project, **Custom
+   domains → Set up a custom domain**, enter `calc.tefitzco.com`, and
+   confirm. If `tefitzco.com` uses Cloudflare DNS the record is added for
+   you; otherwise add a `CNAME` record `calc` → `<project>.pages.dev`.
 
 `public/_headers` sets security headers (including a Content Security
 Policy) that Cloudflare Pages applies; other hosts ignore the file.
 
-## License
+### The GitHub link
 
-MIT, see [LICENSE](LICENSE). Third-party libraries (math.js, KaTeX and
-their dependencies) are listed with their licenses in
-`public/THIRD_PARTY_LICENSES.txt`, which `npm run build` regenerates and
-the site links in its footer.
+The footer's "Source code on GitHub" link comes from one constant,
+`REPO_URL` in `src/site.ts`. **It must match the real repository name**: if
+the repository is renamed, moved to another account or organization, or you
+deploy a fork, change it there and in the copy in `index.html` (a test checks
+that the two and this README agree).
+
+## Contributing
+
+Bug reports, translations and pull requests are welcome. Please read
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+A calculation that gives a wrong result is the most valuable bug report:
+use the "Calculation gives a wrong result" issue template. Security issues:
+see [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## License, credits and third-party notices
+
+Tefitzco Calc is released under the [MIT License](LICENSE).
+
+It is built on:
+
+- [math.js](https://mathjs.org/) (Apache-2.0): expression parsing and the
+  units database;
+- [KaTeX](https://katex.org/) (MIT; its fonts are under the SIL Open Font
+  License 1.1): typeset math;
+- [Vite](https://vite.dev/), [TypeScript](https://www.typescriptlang.org/),
+  [Vitest](https://vitest.dev/) and [ESLint](https://eslint.org/) for
+  development.
+
+The full license texts of everything included in the website are in
+`public/THIRD_PARTY_LICENSES.txt` (regenerated by `npm run build` and
+linked from the site's footer).
 
 Made by Tefitzco · contact@tefitzco.com
+
+---
+
+## Pe scurt, în română
+
+**Tefitzco Calc** este un caiet de calcule inginerești cu unități de
+măsură, gratuit și open source, care rulează în întregime în browser.
+Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris ca
+într-un calcul pe hârtie. Interfața și mesajele de eroare sunt în română și
+în engleză; cuvintele cheie (`to`, `solve`, `plot`, `for`) rămân în engleză.
+
+- Fără cont, fără cookie-uri, fără urmărire: caietele rămân în browserul
+  dumneavoastră și în fișierele pe care le salvați.
+- Pornire locală: `npm install`, apoi `npm run dev`.
+- Contribuții (inclusiv corecturi la traducere): vedeți
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+- Licență MIT.
