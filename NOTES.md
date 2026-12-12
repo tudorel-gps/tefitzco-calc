@@ -37,7 +37,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
      statistics (done).
   5. Library of electronics formulas and templates (done).
   6. Notebook comfort: autocomplete, undo/redo, sections, table of
-     contents, print layout.
+     contents, print layout (done).
   7. PWA: installable, works offline.
 
 ### What exists
@@ -154,7 +154,9 @@ sub-path.
 - Systems: `solve eq1, eq2 for x, y [near gx, gy]`: equations and starting
   values are separated by commas outside brackets.
 - `expr to unit` converts: `5 km/h to m/s`, `τ to ms`, `100 °C to °F`.
-- `#` starts a note line; after a calculation it starts a comment.
+- `#` starts a note line; after a calculation it starts a comment, which
+  is shown under the result. `## Title` is a section heading and
+  `### Title` a subsection; headings make the table of contents.
 - `f(x) = x^2 + 1` or `P(V, R) = V^2 / R` defines a function. Its formula may
   use its parameters and anything defined above it; it uses the values from
   where it was defined (a later `R = ...` does not change it). Functions may
@@ -358,6 +360,39 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   all entries have one kind, and as a bracketed matrix in TeX. A square
   or cube of a named unit is now written as such (5 mS², 6 V²), where it
   used to be SI base units.
+
+### Notebook comfort (Stage 5)
+
+- **Autocomplete** (`src/complete.ts`, pure; the list is drawn in
+  main.ts): names defined above the line (from the last results), user
+  and built-in functions (inserted with "(" and shown with their
+  arguments for the formula functions), constants; units right after a
+  number or a bracket, or after `to`, from the first letter; `\name` for
+  symbols (∠ ± ° Ω µ and Greek letters). Names need two letters before the
+  list opens. Tab or Enter accepts, ↑/↓ move, Esc closes. The input has
+  `aria-autocomplete`, `aria-controls` and `aria-activedescendant`.
+- **Undo/redo** (`src/history.ts`): snapshots of lines, steps flags and
+  data before each change. Typing on one line is merged into one step
+  while the pauses are shorter than 1.5 s; new, deleted, joined, moved,
+  duplicated lines, accepted suggestions, inserted formulas, CSV imports
+  and whole-notebook replacements are steps of their own. Ctrl+Z,
+  Ctrl+Y and Ctrl+Shift+Z are taken over from the browser in the lines, so
+  the native per-field undo never disagrees with the notebook. History is
+  not saved: it starts empty when the page loads.
+- **Did you mean**: an undefined name or function gets the closest known
+  one when it differs only in capitals/underscores, or by one edit (two
+  for names of 6+ letters); never for one- or two-letter names, where a
+  guess would mostly be wrong (`src/engine/suggest.ts`).
+- **Headings and contents**: `##`/`###` lines are kind `heading` with a
+  level; a "Contents" box above the notebook lists them (hidden when there
+  are none) and jumps to the line. Markdown export writes them as `##`/
+  `###`, and comments as an italic line under the formula.
+- **Print**: headings print as headings and are kept with the next line;
+  before printing, an `@page` rule with margin boxes is written into
+  `#page-style`: the title top left, author and date top right, "Page n /
+  N" bottom right. Browsers without @page margin boxes (Firefox, Safari
+  as far as known) print without them; the title block on the first page
+  is still there.
 
 ### Formula library (Stage 5)
 
@@ -635,6 +670,11 @@ left − right = 0:
   values or data-table columns; a Monte Carlo line took roughly 50–100 ms
   in Node on the development machine, and it runs again on every
   recalculation.
+- Comfort: autocomplete does not suggest data-table columns
+  (`meas.V`) or keywords (`solve`, `for`, `plot`); the list is placed
+  under the line and may cover the next lines; undo history is lost on
+  reload; page headers depend on @page margin box support and were only
+  checked by generating the rule, not on paper.
 - Numerical tools: the derivative is numerical (about 8–10 correct
   digits, fewer for noisy or nested formulas); maxof/argmax can miss a
   peak narrower than 1/400 of the interval; integral and maxof re-evaluate

@@ -50,6 +50,10 @@ is the first tool of the planned Tefitzco family (see
   equations, also with impedances).
 - **Matrices**: `G = [3 mS, -1 mS; -1 mS, 2 mS]`, `G * V`, `inv(G)`,
   `det(G)`, `transpose(A)`, `linsolve(G, I)`, with units.
+- **Comfortable editing**: suggestions for names, functions and units as
+  you type, `\angle` for ∠ and `\pm` for ±, undo/redo for the whole
+  notebook, `## Sections` with a table of contents, comments, and "did you
+  mean" hints.
 - **Formula library**: a searchable menu of electronics calculations
   (dividers, RC/RL, resonance, filters, op-amps, LED, Zener, transistor
   bias, power, decibels...), each with a worked example, inserted into
@@ -235,6 +239,8 @@ Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris 
   formulă sau simulate cu `with monte carlo`.
 - Sisteme de ecuații liniare (`solve eq1, eq2 for I_1, I_2`) și matrice
   cu unități: `inv`, `det`, `transpose`, `linsolve`.
+- Editare comodă: sugestii de nume, funcții și unități, `\angle` pentru ∠,
+  anulare/refacere, secțiuni `##` cu cuprins, comentarii.
 - Biblioteca de formule (butonul „Formule”): calcule de electronică gata
   făcute, cu exemple rezolvate, care se caută și se inserează în caiet.
 - Instrumente numerice: `integral`, `derivative`, `maxof`/`argmax`,

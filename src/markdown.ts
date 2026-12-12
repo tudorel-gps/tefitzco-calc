@@ -1,4 +1,4 @@
-// Export a notebook as Markdown: notes as text, each calculation as display
+// Export a notebook as Markdown: notes as text, headings as headings, each calculation as display
 // math ($$ ... $$, which GitHub, GitLab, Obsidian, Typora, VS Code and pandoc
 // render), tables as Markdown tables, plots as embedded SVG images.
 
@@ -36,9 +36,11 @@ export function toMarkdown(doc: NotebookDoc, results: LineResult[], o: MarkdownO
     if (r.kind === 'empty') return;
     if (r.kind === 'note') {
       if (r.note) block.push(r.note);
+    } else if (r.kind === 'heading') {
+      block.push(`${'#'.repeat((r.level ?? 1) + 1)} ${r.note ?? ''}`);
     } else {
       const tex = (doc.steps[i] && r.texSteps) || r.tex;
-      if (tex) block.push(`$$\n${tex}\n$$`);
+      if (tex) block.push(`$$\n${tex}\n$$${r.comment ? `\n*${r.comment}*` : ''}`);
       if (r.table) {
         const t = r.table;
         block.push(

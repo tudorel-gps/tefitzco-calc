@@ -46,6 +46,7 @@ import { perturbed, type UncertainInfo } from './uncertain';
 import { determinant, inverse, linsolve, checkSquare, withDims } from './matrix';
 import { integrate, differentiate, extremum, interpolate, NumericError, type C } from './numeric';
 import { fitLineNumbers } from './fit';
+import { closestName } from './suggest';
 
 /** An error meant to be shown to the person as-is. */
 export class CalcError extends Error {}
@@ -646,7 +647,8 @@ function symbol(name: string, w: Walk): Value {
   if (isUnitName(normalizeUnitText(name))) {
     throw new CalcError(M().undefinedUnit(name, prettyUnitText(name)));
   }
-  throw new CalcError(M().undefinedName(name));
+  const near = closestName(name, [...w.ctx.scope.keys(), ...Object.keys(CONSTANTS), ...(w.ctx.tables?.keys() ?? [])]);
+  throw new CalcError(M().undefinedName(name) + (near ? M().didYouMean(near) : ''));
 }
 
 function callUser(f: UserFunction, args: Value[]): Value {
@@ -735,7 +737,8 @@ function walk(node: MathNode, w: Walk): Value {
         if (failedAt !== undefined) throw new CalcError(M().fnFailedAbove(name, failedAt));
         const below = w.ctx.definedBelow?.get(name);
         if (below !== undefined) throw new CalcError(M().fnDefinedBelow(name, below));
-        throw new CalcError(M().noFunction(name));
+        const near = closestName(name, [...Object.keys(FUNCTIONS), ...(w.ctx.functions?.keys() ?? [])]);
+        throw new CalcError(M().noFunction(name) + (near ? M().didYouMean(`${near}()`) : ''));
       }
       if (user) return checkFinite(normalize(callUser(user, args)), `${name}(${args.map(show).join(', ')})`);
       let r: Value;

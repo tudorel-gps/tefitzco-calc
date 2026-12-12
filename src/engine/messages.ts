@@ -115,6 +115,7 @@ const en = {
   fnDefinedBelow: (name: string, line: number) =>
     `${name}() is defined further down (line ${line}). Move that line above this one.`,
   noFunction: (name: string) => `There is no function called ${name}().`,
+  didYouMean: (name: string) => ` Did you mean ${name}?`,
   builtinName: (name: string, what: 'function' | 'parameter' | 'variable' | 'table') =>
     `"${name}" is a built-in name. Pick another ${what} name.`,
   noDoubleUnderscore: 'Names cannot start with "__".',
@@ -372,6 +373,7 @@ const ro: Messages = {
   fnFailedAbove: (name, line) => `${name}() nu poate fi folosită, pentru că linia ${line} are o eroare.`,
   fnDefinedBelow: (name, line) => `${name}() este definită mai jos (linia ${line}). Mutați linia aceea deasupra acesteia.`,
   noFunction: (name) => `Nu există nicio funcție numită ${name}().`,
+  didYouMean: (name) => ` Ați vrut să scrieți ${name}?`,
   builtinName: (name, what) => `„${name}” este un nume predefinit. Alegeți alt nume de ${RO_NAME_KIND[what]}.`,
   noDoubleUnderscore: 'Numele nu pot începe cu „__”.',
   nothingAfterFunction: (name) => `Nu există nimic după „=”. Scrieți o formulă, de exemplu ${name}(x) = x^2.`,

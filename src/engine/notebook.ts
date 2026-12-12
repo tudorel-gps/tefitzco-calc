@@ -38,7 +38,7 @@ import { solveSystem } from './system';
 import { parseCsv, CsvError, type DataTable } from './csv';
 import { evaluatePlot, parsePlotSpec, type PlotResult } from './plot';
 
-export type LineKind = 'empty' | 'note' | 'assignment' | 'expression' | 'function' | 'solve' | 'table' | 'data' | 'plot';
+export type LineKind = 'empty' | 'note' | 'heading' | 'assignment' | 'expression' | 'function' | 'solve' | 'table' | 'data' | 'plot';
 
 export interface TableResult {
   /** LaTeX for each column header (the expression that made the column). */
@@ -59,8 +59,12 @@ export interface LineResult {
   display?: string;
   /** Plain-language error for this line. */
   error?: string;
-  /** Note text (without the leading #). */
+  /** Note or heading text (without the leading #, ## or ###). */
   note?: string;
+  /** For headings: 1 for "## Section", 2 for "### Subsection". */
+  level?: number;
+  /** The "# comment" after a calculation, if any. */
+  comment?: string;
   /** Typeset line: name = formula = result. */
   tex?: string;
   /** Typeset line with the substitution step: name = formula = numbers = result. */
@@ -124,6 +128,8 @@ export const MAX_TABLE_ROWS = 12;
 interface Classified {
   kind: LineKind;
   text: string;
+  level?: number;
+  comment?: string;
   name?: string;
   params?: string[];
   guess?: string;
@@ -144,9 +150,19 @@ function stripComment(line: string): string {
 function classify(raw: string): Classified {
   const trimmed = raw.trim();
   if (!trimmed) return { kind: 'empty', text: '' };
+  // "## Section" and "### Subsection" are headings; "# text" is a note.
+  const heading = /^(#{2,3})\s+(.*)$/.exec(trimmed);
+  if (heading) return { kind: 'heading', text: heading[2].trim(), level: heading[1].length - 1 };
   if (trimmed.startsWith('#')) return { kind: 'note', text: trimmed.slice(1).trim() };
   const text = stripComment(trimmed);
   if (!text) return { kind: 'empty', text: '' };
+  const hash = trimmed.indexOf('#');
+  const comment = hash >= 0 ? trimmed.slice(hash + 1).trim() || undefined : undefined;
+  const c = classifyCalc(text);
+  return comment ? { ...c, comment } : c;
+}
+
+function classifyCalc(text: string): Classified {
   let m = SOLVE.exec(text);
   if (m) {
     const names = m[2].split(',').map((x) => normalizeName(x.trim()));
@@ -273,13 +289,14 @@ function evaluateLines(
   return parsed.map((line, index) => {
     if (line.kind === 'empty') return { kind: 'empty' };
     if (line.kind === 'note') return { kind: 'note', note: line.text };
+    if (line.kind === 'heading') return { kind: 'heading', note: line.text, level: line.level };
 
     const definedBelow = new Map<string, number>();
     parsed.forEach((p, j) => {
       for (const name of namesDefined(p)) if (j > index && !definedBelow.has(name)) definedBelow.set(name, j + 1);
     });
     const ctx: EvalContext = { scope, functions, definedBelow, failed, tables, uncertain, lineId: `L${index + 1}` };
-    const result: LineResult = { kind: line.kind, name: line.name };
+    const result: LineResult = { kind: line.kind, name: line.name, ...(line.comment ? { comment: line.comment } : {}) };
     const lhsTex = line.name ? nameTex(line.name) : '';
     let p: Parsed | undefined;
 

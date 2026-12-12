@@ -34,6 +34,13 @@ uses [Semantic Versioning](https://semver.org/).
   `argmin`, `sumof`, `prodof` over a named variable, with units; `interp`,
   `trapz`, `std`, `median`, `rsquared`, `prod`. New example "Integrals,
   derivatives and extremes".
+- Notebook comfort: autocomplete of names, functions (with arguments),
+  constants and units; `\angle`, `\pm`, `\ohm`, `\mu` and Greek letters
+  for symbols; undo/redo for the whole notebook (Ctrl+Z / Ctrl+Y);
+  "Did you mean ...?" in errors for misspelt names; `##`/`###` section
+  headings with a table of contents; comments shown under results;
+  printed pages with the title, author/date and page numbers in the
+  margins (where the browser supports it).
 - Formula library ("Formulas" button): 19 searchable electronics
   calculations (Ohm's law, dividers, RC/RL, reactance, resonance, RC
   filters, op-amp gain, LED and Zener resistors, transistor bias, power

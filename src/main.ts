@@ -10,6 +10,8 @@ import { DocError, emptyDoc, fileName, fromHash, fromJson, hasNotebook, parse, s
 import { toMarkdown } from './markdown';
 import { REPO_URL } from './site';
 import { searchLibrary, entryLines, entryText, LIBRARY, type LibraryEntry } from './library';
+import { complete, applyCompletion, type CompletionResult } from './complete';
+import { History, type Snapshot } from './history';
 
 // ---- preferences and the saved notebook -------------------------------------------
 
@@ -211,6 +213,7 @@ interface Row {
   num: HTMLElement;
   input: HTMLInputElement;
   math: HTMLElement;
+  comment: HTMLElement;
   table: HTMLElement;
   stepsBtn: HTMLButtonElement;
   error: HTMLElement;
@@ -239,8 +242,9 @@ function makeRow(): Row {
   input.autocomplete = 'off';
   const out = el('div', 'out');
   const math = el('div', 'math');
+  const comment = el('div', 'comment');
   const table = el('div', 'table-wrap');
-  out.append(math, table);
+  out.append(math, comment, table);
   const stepsBtn = el('button', 'steps');
   stepsBtn.type = 'button';
   const error = el('div', 'error');
@@ -259,7 +263,7 @@ function makeRow(): Row {
   dataBar.append(dataOpen, dataHelp);
   dataBox.append(dataSummary, dataText, dataBar);
 
-  const row = { el: rowEl, num, input, math, table, stepsBtn, error, dataBox, dataSummary, dataText, dataOpen, dataHelp, shownTex: '', shownTable: '' } as Omit<Row, 'plot'> as Row;
+  const row = { el: rowEl, num, input, math, comment, table, stepsBtn, error, dataBox, dataSummary, dataText, dataOpen, dataHelp, shownTex: '', shownTable: '' } as Omit<Row, 'plot'> as Row;
   row.plot = createPlotView({
     settings: () => doc.settings,
     theme: plotTheme,
@@ -270,18 +274,27 @@ function makeRow(): Row {
   });
   rowEl.append(num, input, out, stepsBtn, error, dataBox, row.plot.box);
 
+  input.setAttribute('aria-autocomplete', 'list');
   input.addEventListener('input', () => {
-    doc.lines[rows.indexOf(row)] = input.value;
+    const i = rows.indexOf(row);
+    remember(`line:${i}`);
+    doc.lines[i] = input.value;
     recalc();
+    updateCompletion(row);
   });
-  input.addEventListener('keydown', (e) => onKey(e, row));
+  input.addEventListener('keydown', (e) => {
+    if (!completionKey(e, row)) onKey(e, row);
+  });
+  input.addEventListener('blur', () => hideCompletion());
   stepsBtn.addEventListener('click', () => toggleSteps(rows.indexOf(row)));
   dataText.addEventListener('input', () => {
+    remember(`data:${rows.indexOf(row)}`);
     doc.data[rows.indexOf(row)] = dataText.value;
     recalc();
   });
   dataOpen.addEventListener('click', () =>
     pickTextFile('.csv,.tsv,.txt,text/csv,text/plain', (text) => {
+      remember();
       doc.data[rows.indexOf(row)] = text;
       dataText.value = text;
       recalc();
@@ -334,15 +347,19 @@ function show(row: Row, res: LineResult, steps: boolean, csv: string): void {
   row.input.setAttribute('aria-invalid', String(!!res.error));
   const tex = (steps && res.texSteps) || res.tex || '';
   // A note's text also goes in the output cell: hidden on screen, it is what a printout shows.
-  const key = res.kind === 'note' ? `note:${res.note ?? ''}` : tex;
+  const textOnly = res.kind === 'note' || res.kind === 'heading';
+  const key = textOnly ? `${res.kind}:${res.level ?? ''}:${res.note ?? ''}` : tex;
   if (key !== row.shownTex) {
-    if (res.kind === 'note') row.math.textContent = res.note ?? '';
+    if (textOnly) row.math.textContent = res.note ?? '';
     else if (tex) renderTex(row.math, tex);
     else row.math.textContent = '';
     row.shownTex = key;
   }
   // Hovering shows the result as plain text (KaTeX's MathML covers screen readers).
   row.math.title = res.display ?? '';
+  row.el.dataset.level = res.level ? String(res.level) : '';
+  row.comment.textContent = res.comment ?? '';
+  row.comment.hidden = !res.comment;
 
   const tableKey = res.table ? JSON.stringify([res.table, prefs.lang]) : '';
   if (tableKey !== row.shownTable) {
@@ -390,6 +407,7 @@ let lastAnnounced = '';
 function recalc(): void {
   lastResults = evaluateNotebook(doc.lines, doc.settings, doc.data, prefs.lang);
   lastResults.forEach((res, i) => show(rows[i], res, doc.steps[i], doc.data[i] ?? ''));
+  renderContents();
   // Tell screen readers about an error on the line being edited, once.
   const focused = rows.findIndex((r) => r.input === document.activeElement);
   const msg = focused >= 0 ? (lastResults[focused].error ?? '') : '';
@@ -426,6 +444,7 @@ function cloneDoc(d: NotebookDoc): NotebookDoc {
 
 /** Replace the whole notebook, with a way back. */
 function replaceDoc(next: NotebookDoc, message: string): void {
+  remember();
   const previous = cloneDoc(doc);
   doc = next;
   renderDocHead();
@@ -505,8 +524,20 @@ function exportMarkdown(): void {
   download(new Blob([text], { type: 'text/markdown' }), fileName(doc, '.md'));
 }
 
+/** Running page headers and page numbers (browsers that support @page margin boxes). */
+function pageHeaderCss(): string {
+  const q = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ')}"`;
+  const w = words();
+  const right = [doc.author, doc.date ? formatDate(doc.date) : ''].filter(Boolean).join(' · ');
+  return `@page { margin: 18mm 16mm 16mm;
+    @top-left { content: ${q(doc.title || 'Tefitzco Calc')}; font: 9pt sans-serif; color: #555; }
+    @top-right { content: ${q(right)}; font: 9pt sans-serif; color: #555; }
+    @bottom-right { content: ${q(w.page)} " " counter(page) " / " counter(pages); font: 9pt sans-serif; color: #555; } }`;
+}
+
 function preparePrint(): void {
   printing = true;
+  $('page-style').textContent = pageHeaderCss();
   $('print-title').textContent = doc.title;
   $('print-byline').textContent = [doc.author, doc.date ? formatDate(doc.date) : ''].filter(Boolean).join(' · ');
   document.body.classList.toggle('print-untitled', !doc.title);
@@ -528,6 +559,7 @@ function importCsv(): void {
     const result = evaluateNotebook([lines[0]], doc.settings, [text], prefs.lang)[0];
     const cols = result.display?.match(/columns (.*)$/)?.[1].split(', ') ?? [];
     if (!result.error && cols.length >= 2) lines.push(`plot ${cols[1]} vs ${cols[0]}`);
+    remember();
     insertLines(at, lines, [text]);
     syncRows();
     recalc();
@@ -567,6 +599,7 @@ function moveLine(i: number, to: number): void {
 }
 
 function toggleSteps(i: number): void {
+  remember();
   doc.steps[i] = !doc.steps[i];
   recalc();
 }
@@ -576,22 +609,32 @@ function onKey(e: KeyboardEvent, row: Row): void {
   const input = row.input;
   const mod = isMac ? e.metaKey : e.ctrlKey;
   const caret = input.selectionStart ?? 0;
+  if (mod && !e.altKey && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+    // The notebook's own undo: it also covers new, deleted and moved lines.
+    e.preventDefault();
+    if (e.key.toLowerCase() === 'y' || e.shiftKey) redo();
+    else undo();
+    return;
+  }
   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     e.preventDefault();
     const to = e.key === 'ArrowUp' ? i - 1 : i + 1;
     if (to < 0 || to >= doc.lines.length) return;
+    remember();
     moveLine(i, to);
     syncRows();
     recalc();
     focusRow(to, caret);
   } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'd') {
     e.preventDefault();
+    remember();
     insertLines(i + 1, [doc.lines[i]], [doc.data[i]], [doc.steps[i]]);
     syncRows();
     recalc();
     focusRow(i + 1, caret);
   } else if (mod && e.shiftKey && e.key.toLowerCase() === 'k') {
     e.preventDefault();
+    remember();
     removeLine(i);
     syncRows();
     recalc();
@@ -602,6 +645,7 @@ function onKey(e: KeyboardEvent, row: Row): void {
   } else if (e.key === 'Enter' && !mod && !e.altKey) {
     e.preventDefault();
     const at = input.selectionStart ?? input.value.length;
+    remember();
     if (at === 0 && input.value) {
       // At the start of a line: open an empty line above, keep this one as it is.
       insertLines(i, ['']);
@@ -617,6 +661,7 @@ function onKey(e: KeyboardEvent, row: Row): void {
     focusRow(i + 1, 0);
   } else if (e.key === 'Backspace' && input.selectionStart === 0 && input.selectionEnd === 0 && i > 0) {
     e.preventDefault();
+    remember();
     const prevLen = doc.lines[i - 1].length;
     doc.lines.splice(i - 1, 2, doc.lines[i - 1] + doc.lines[i]);
     const data = doc.data[i - 1] ?? doc.data[i];
@@ -631,6 +676,177 @@ function onKey(e: KeyboardEvent, row: Row): void {
   } else if (e.key === 'ArrowDown' && !e.altKey && i < rows.length - 1) {
     e.preventDefault();
     focusRow(i + 1, Math.min(caret, doc.lines[i + 1].length));
+  }
+}
+
+// ---- undo and redo ---------------------------------------------------------------------------
+
+const undoHistory = new History();
+
+function snapshot(): Snapshot {
+  return { lines: [...doc.lines], steps: [...doc.steps], data: [...doc.data] };
+}
+
+/** Call before changing the notebook's lines; `key` groups typing on one line. */
+function remember(key?: string): void {
+  undoHistory.record(snapshot(), key);
+}
+
+function restore(s: Snapshot): void {
+  const focused = rows.findIndex((r) => r.el.contains(document.activeElement));
+  doc.lines = s.lines;
+  doc.steps = s.steps;
+  doc.data = s.data;
+  syncRows();
+  recalc();
+  if (focused >= 0) focusRow(Math.min(focused, doc.lines.length - 1));
+}
+
+function undo(): void {
+  const s = undoHistory.undo(snapshot());
+  if (s) restore(s);
+  else toast(words().nothingToUndo);
+}
+
+function redo(): void {
+  const s = undoHistory.redo(snapshot());
+  if (s) restore(s);
+  else toast(words().nothingToRedo);
+}
+
+// ---- autocomplete ------------------------------------------------------------------------------
+
+const acEl = el('ul', 'autocomplete');
+acEl.id = 'autocomplete';
+acEl.setAttribute('role', 'listbox');
+acEl.hidden = true;
+document.body.append(acEl);
+let ac: { row: Row; result: CompletionResult; active: number } | undefined;
+
+/** Names defined on the lines above line i (variables, and functions separately). */
+function namesAbove(i: number): { variables: string[]; functions: string[] } {
+  const variables: string[] = [];
+  const functions: string[] = [];
+  lastResults.slice(0, i).forEach((r) => {
+    if (!r.name || r.error) return;
+    if (r.kind === 'function') functions.push(r.name);
+    else variables.push(...r.name.split(', '));
+  });
+  return { variables: [...new Set(variables)], functions: [...new Set(functions)] };
+}
+
+function hideCompletion(): void {
+  ac = undefined;
+  acEl.hidden = true;
+  rows.forEach((r) => {
+    r.input.removeAttribute('aria-activedescendant');
+    r.input.removeAttribute('aria-controls');
+    r.input.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function updateCompletion(row: Row): void {
+  const i = rows.indexOf(row);
+  const caret = row.input.selectionStart ?? row.input.value.length;
+  if (row.input.selectionEnd !== caret) return hideCompletion();
+  const result = complete(row.input.value, caret, namesAbove(i));
+  if (!result) return hideCompletion();
+  ac = { row, result, active: 0 };
+  renderCompletion();
+}
+
+function renderCompletion(): void {
+  if (!ac) return;
+  const w = words();
+  const { row, result, active } = ac;
+  acEl.replaceChildren();
+  result.items.forEach((item, k) => {
+    const li = el('li');
+    li.id = `ac-${k}`;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', String(k === active));
+    li.append(el('span', 'ac-label', item.label));
+    if (item.detail && item.kind === 'function') li.append(el('span', 'ac-detail', item.detail));
+    li.append(el('span', 'ac-kind', w.kinds[item.kind]));
+    // mousedown, not click: the line keeps the focus.
+    li.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      acceptCompletion(k);
+    });
+    acEl.append(li);
+  });
+  const box = row.input.getBoundingClientRect();
+  acEl.style.left = `${Math.round(box.left + window.scrollX)}px`;
+  acEl.style.top = `${Math.round(box.bottom + window.scrollY + 2)}px`;
+  acEl.hidden = false;
+  row.input.setAttribute('aria-controls', acEl.id);
+  row.input.setAttribute('aria-expanded', 'true');
+  row.input.setAttribute('aria-activedescendant', `ac-${active}`);
+}
+
+function acceptCompletion(k: number): void {
+  if (!ac) return;
+  const { row, result } = ac;
+  const i = rows.indexOf(row);
+  const next = applyCompletion(row.input.value, result, result.items[k]);
+  remember();
+  doc.lines[i] = next.text;
+  row.input.value = next.text;
+  row.input.setSelectionRange(next.caret, next.caret);
+  hideCompletion();
+  recalc();
+}
+
+/** Keys while the list is open. Returns true when the key was used. */
+function completionKey(e: KeyboardEvent, row: Row): boolean {
+  if (!ac || ac.row !== row) return false;
+  const n = ac.result.items.length;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    ac.active = (ac.active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+    renderCompletion();
+    return true;
+  }
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    acceptCompletion(ac.active);
+    return true;
+  }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    hideCompletion();
+    return true;
+  }
+  return false;
+}
+
+window.addEventListener('resize', hideCompletion);
+document.addEventListener('scroll', () => ac && renderCompletion(), { passive: true });
+
+// ---- headings and the table of contents ------------------------------------------------------
+
+const contentsEl = $('contents');
+const contentsList = $('contents-list');
+let contentsKey = '';
+
+function renderContents(): void {
+  const items = lastResults.map((r, i) => ({ r, i })).filter(({ r }) => r.kind === 'heading' && r.note);
+  const key = JSON.stringify([items.map(({ r, i }) => [i, r.level, r.note]), prefs.lang]);
+  if (key === contentsKey) return;
+  contentsKey = key;
+  contentsEl.hidden = !items.length;
+  contentsList.replaceChildren();
+  for (const { r, i } of items) {
+    const li = el('li');
+    li.className = `toc-${r.level ?? 1}`;
+    const b = el('button', 'toc-link', r.note);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      rows[i].el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      focusRow(i);
+    });
+    li.append(b);
+    contentsList.append(li);
   }
 }
 
@@ -668,6 +884,7 @@ function openLibrary(): void {
 }
 
 function insertEntry(e: LibraryEntry): void {
+  remember();
   const previous = cloneDoc(doc);
   const { lines, steps } = entryLines(e, prefs.lang);
   let first: number;
@@ -749,6 +966,7 @@ function applyLanguage(): void {
   examplesEl.replaceChildren(new Option(ws.examplesPick, ''), ...EXAMPLES.map((ex) => new Option(exampleTitle(ex, prefs.lang), ex.id)));
   rows.forEach(labelRow);
   if (libraryDialog.open) renderLibrary();
+  renderContents();
   if (lastResults.length) recalc();
 }
 
@@ -844,7 +1062,12 @@ document.addEventListener('keydown', (e) => {
   const mod = isMac ? e.metaKey : e.ctrlKey;
   if (!mod || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 's' && !e.shiftKey) {
+  const inField = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+  if ((k === 'z' || k === 'y') && !inField) {
+    e.preventDefault();
+    if (k === 'y' || e.shiftKey) redo();
+    else undo();
+  } else if (k === 's' && !e.shiftKey) {
     e.preventDefault();
     saveFile();
   } else if (k === 'o' && !e.shiftKey) {
