@@ -175,8 +175,8 @@ export function rewriteLiterals(expr: string): Rewritten {
       const open = parens.pop();
       const inside = open ? expr.slice(open.expr + 1, i) : '';
       const before = open && open.expr > 0 ? expr[open.expr - 1] : '';
-      // "(3 + 4j) Ω": numbers and j only, not a function call like f(2j).
-      const numeric = open !== undefined && /j/.test(inside) && /^[\d.eEj+\-−\s]+$/.test(inside) && !(before && IDENT_CHAR.test(before));
+      // "(3 + 4j) Ω", "(4.70 ± 0.05) kΩ": numbers, j and ± only, not a function call like f(2j).
+      const numeric = open !== undefined && /[j±]|\+\/-/.test(inside) && /^[\d.eEj+\-−\s±/]+$/.test(inside) && !(before && IDENT_CHAR.test(before));
       const j = skipSpaces(i + 1);
       const unitEnd = numeric ? readUnit(expr, j) : -1;
       const unitText = unitEnd > 0 ? normalizeUnitText(expr.slice(j, unitEnd)) : '';

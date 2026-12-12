@@ -31,7 +31,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
 - **Stage 5, tools for engineering students** (in progress, from
   2026-12-12), in this order, each committed and pushed when done:
   1. Complex numbers and phasors (done).
-  2. Uncertainty propagation.
+  2. Uncertainty propagation (done).
   3. Solving: linear systems, matrices.
   4. Numerical tools: integral, derivative, interpolation, min/max,
      statistics.
@@ -321,6 +321,44 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   `Z_1 \parallel Z_2` for parallel. `ZL`/`ZC` are typeset as operator
   names, not as Z_L, which would look like a variable.
 
+### Uncertainty (Stage 5)
+
+- **Input**: `4.70 ± 0.05 kΩ` (the unit belongs to both numbers),
+  `(12.0 ± 0.1) V`, `4.7 kΩ ± 50 Ω`, `R_nom ± 1 %`, and `+/-` for keyboards
+  without ±. "±" binds loosest: it takes everything to its left and right
+  inside the same brackets (or between commas), so `V / (R ± 50 Ω)` needs
+  the brackets. It is rewritten before parsing into a call `__pmK(a, b)`
+  (K = a absolute, r percent, n bare number with the unit after the
+  uncertainty), typeset back as `a \pm b`.
+- **Meaning**: ± is a **standard uncertainty** (k = 1), and each ± is an
+  independent source. A tolerance band is not: the example notebook says
+  to divide a uniform ±a by √3.
+- **Propagation** (`src/engine/uncertain.ts`): each uncertain value keeps
+  one *part* per source, ∂f/∂xₖ·u(xₖ) in its own unit; u is the root sum of
+  squares. Keeping parts (not only u) keeps correlations: R − R = 0 exactly,
+  I²R with I = V/R equals V²/R. The parts come from central differences:
+  the line is evaluated again with one source moved by ±10⁻⁴·u. So every
+  function, unit, user function and even `solve` propagates without
+  symbolic derivatives. A variable's value in `scope` is the best
+  estimate, and `ctx.uncertain` holds its parts, so plots, tables and
+  vectors simply use the best estimate.
+- **Monte Carlo**: `... with monte carlo` at the end of a line evaluates it
+  4000 times with every source drawn from a normal distribution
+  (mulberry32 seeded by the source id, Box–Muller), so the same notebook
+  always gives the same numbers. Shows the mean ± standard deviation and
+  the 2.5 %–97.5 % points. Draws of an earlier first-order variable are
+  rebuilt from its parts (linear); draws of an earlier Monte Carlo variable
+  are reused, so correlations survive. If any draw fails (sqrt of a
+  negative within the uncertainty) the line is refused with the count.
+- **Rounding**: the uncertainty to 1 significant figure, or 2 when its
+  first digit is 1 or 2, and the value to the same decimal place
+  (`measuredParts` in format.ts); the first digit is read after rounding to
+  9 significant figures, because the central differences leave about 10⁻¹¹
+  relative noise (0.0299999999998 must count as 0.03). The line-fit
+  results use the same rule now (they used to always show 2 figures).
+- **Not propagated**: vectors and complex results show the best estimate
+  with a note; the result of `table()` and plots use best estimates.
+
 ### Vectors, tables and functions
 
 - Vectors are one-dimensional and arithmetic is **element by element**,
@@ -506,6 +544,12 @@ left − right = 0:
   conjugate. Trigonometric and logarithmic functions of complex numbers
   are not supported. `∠` is hard to type on most keyboards (copy it, or
   use `polar()`).
+- Uncertainty: first order assumes the formula is close to linear over ±u
+  (use Monte Carlo to check); inputs are independent (no way to enter a
+  correlation between two readings); no uncertainty for vectors, complex
+  values or data-table columns; a Monte Carlo line took roughly 50–100 ms
+  in Node on the development machine, and it runs again on every
+  recalculation.
 - `°C` arithmetic follows math.js: `20 °C + 5 °C = 25 °C` treats the second
   value as a difference. There is no separate "temperature difference" unit.
 - `5 m/t`, with no spaces, reads `t` as tonne. Spaces around `/` mean the

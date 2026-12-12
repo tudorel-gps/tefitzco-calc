@@ -13,7 +13,7 @@
 
 import { M, setMessageLanguage, type MessageLang } from './messages';
 import type { MathNode } from 'mathjs';
-import { type Value, isVector } from './units';
+import { type Scalar, type Value, isVector } from './units';
 import { CONSTANTS } from './constants';
 import {
   CalcError,
@@ -26,9 +26,12 @@ import {
   parseExpression,
   namesUsed,
   normalizeName,
+  PM_PREFIX,
 } from './evaluate';
 import { isComplexScalar } from './complex';
-import { DEFAULT_SETTINGS, formatColumn, formatValue, unitTex, valueTex, type FormatSettings } from './format';
+import { UNIT_CALL_PREFIX } from './literals';
+import { DEFAULT_SETTINGS, formatColumn, formatValue, formatMeasured, measuredTex, unitTex, valueTex, type FormatSettings, type FormatOptions } from './format';
+import { propagate, MC_SAMPLES, type UncertainInfo, type Propagated } from './uncertain';
 import { exprTex, nameTex, nodeTex } from './tex';
 import { solveEquation } from './solve';
 import { parseCsv, CsvError, type DataTable } from './csv';
@@ -65,6 +68,44 @@ export interface LineResult {
   table?: TableResult;
   /** For plot lines. */
   plot?: PlotResult;
+  /** Standard uncertainty of `value`, when the line has one (same unit). */
+  uncertainty?: Scalar;
+}
+
+/** "\\quad\\text{(...)}" after a typeset line. */
+function texNote(text: string): string {
+  return `\\quad\\text{(${text.replace(/[\\{}%#&_$^~]/g, (c) => (c === '%' ? '\\%' : ' '))})}`;
+}
+
+/**
+ * Show a result with its uncertainty, if it has one. Returns the value to
+ * store (the Monte Carlo mean, or the result itself) and a note, if any.
+ */
+function applyUncertainty(
+  prop: Propagated,
+  value: Value,
+  result: LineResult,
+  settings: FormatSettings,
+  shown: FormatOptions,
+): { value: Value; info?: UncertainInfo; note?: string } {
+  switch (prop.kind) {
+    case 'none':
+      return { value };
+    case 'skipped':
+      return { value, note: prop.reason === 'vector' ? M().uncVector : M().uncComplex };
+    case 'failed':
+      throw new CalcError(prop.mcFailures ? M().mcFailed(prop.mcFailures, MC_SAMPLES) : M().uncFailed);
+    case 'done': {
+      const v = prop.info.value;
+      result.value = v;
+      result.uncertainty = prop.u;
+      result.display = formatMeasured(v, prop.u, settings, shown);
+      const note = prop.mc
+        ? M().mcNote(prop.mc.samples, formatValue(prop.mc.low, settings, shown), formatValue(prop.mc.high, settings, shown))
+        : undefined;
+      return { value: v, info: prop.info, note };
+    }
+  }
 }
 
 const NAME = '[A-Za-z_\\u00B5\\u0370-\\u03FF][A-Za-z0-9_\\u00B5\\u0370-\\u03FF]*';
@@ -139,6 +180,29 @@ function splitArgs(text: string): string[] {
   return out;
 }
 
+/**
+ * "12.00 ± 0.02 V" or "4.7 kΩ ± 50 Ω" typed as is: the reader already sees the
+ * value and its uncertainty (a ± in percent is still worked out).
+ */
+function isTypedUncertainty(p: Parsed): boolean {
+  let t: MathNode = p.tree;
+  if (t.type === 'FunctionNode' && (t as unknown as { fn: { name: string } }).fn.name.startsWith(UNIT_CALL_PREFIX)) {
+    t = (t as unknown as { args: MathNode[] }).args[0];
+  }
+  while (t.type === 'ParenthesisNode') t = (t as unknown as { content: MathNode }).content;
+  if (t.type !== 'FunctionNode') return false;
+  const name = (t as unknown as { fn: { name: string } }).fn.name;
+  if (!name.startsWith(PM_PREFIX) || name[PM_PREFIX.length] === 'r') return false;
+  let plain = true;
+  for (const a of (t as unknown as { args: MathNode[] }).args) {
+    a.traverse((n) => {
+      if (n.type === 'SymbolNode' && !p.literals.has((n as unknown as { name: string }).name)) plain = false;
+      if (n.type === 'OperatorNode' || n.type === 'FunctionNode') plain = false;
+    });
+  }
+  return plain;
+}
+
 /** A plain number or a typed literal: showing "= result" after it would only repeat it. */
 function isSelfEvident(p: Parsed, ev: Evaluated): boolean {
   if (ev.target) return false;
@@ -193,6 +257,7 @@ function evaluateLines(
   const functions = new Map<string, UserFunction>();
   const failed = new Map<string, number>();
   const tables = new Map<string, DataTable>();
+  const uncertain = new Map<string, UncertainInfo>();
 
   return parsed.map((line, index) => {
     if (line.kind === 'empty') return { kind: 'empty' };
@@ -202,7 +267,7 @@ function evaluateLines(
     parsed.forEach((p, j) => {
       if (j > index && p.name && !definedBelow.has(p.name)) definedBelow.set(p.name, j + 1);
     });
-    const ctx: EvalContext = { scope, functions, definedBelow, failed, tables };
+    const ctx: EvalContext = { scope, functions, definedBelow, failed, tables, uncertain, lineId: `L${index + 1}` };
     const result: LineResult = { kind: line.kind, name: line.name };
     const lhsTex = line.name ? nameTex(line.name) : '';
     let p: Parsed | undefined;
@@ -230,7 +295,15 @@ function evaluateLines(
             if (f in FUNCTIONS || functions.has(f) || p.literals.has(f)) continue;
             throw new CalcError(f === name ? M().callsItself(name) : M().noFunction(f));
           }
-          functions.set(name, { name, params, parsed: p, scope: new Map(scope), functions: new Map(functions), tables: new Map(tables) });
+          functions.set(name, {
+            name,
+            params,
+            parsed: p,
+            scope: new Map(scope),
+            functions: new Map(functions),
+            tables: new Map(tables),
+            uncertain: new Map(uncertain),
+          });
           failed.delete(name);
           break;
         }
@@ -241,10 +314,16 @@ function evaluateLines(
           const sol = solveEquation(line.text, name, line.guess, ctx);
           result.value = sol.value;
           result.display = formatValue(sol.value, settings);
+          // Uncertain inputs: solve again with each one nudged a little.
+          const prop = propagate(() => solveEquation(line.text, name, line.guess, ctx).value, sol.value, false);
+          const u = applyUncertainty(prop, sol.value, result, settings, {});
+          const answer = u.info ? measuredTex(u.value as Scalar, result.uncertainty!, settings) : valueTex(sol.value, settings);
           result.tex =
             `${exprTex(sol.lhs, { settings })} = ${exprTex(sol.rhs, { settings })}` +
-            `\\quad\\Rightarrow\\quad ${lhsTex} = ${valueTex(sol.value, settings)}\\quad\\text{(solved numerically)}`;
+            `\\quad\\Rightarrow\\quad ${lhsTex} = ${answer}${texNote(M().solvedNumerically)}${u.note ? texNote(u.note) : ''}`;
           scope.set(name, sol.value);
+          if (u.info) uncertain.set(name, u.info);
+          else uncertain.delete(name);
           tables.delete(name);
           failed.delete(name);
           break;
@@ -266,6 +345,7 @@ function evaluateLines(
           result.display = `${rowsText}; columns ${t.columns.map((c) => `${name}.${c.name}`).join(', ')}`;
           result.table = dataTableResult(t, settings);
           tables.set(name, t);
+          uncertain.delete(name);
           scope.delete(name);
           failed.delete(name);
           break;
@@ -316,18 +396,31 @@ function evaluateLines(
           result.value = ev.value;
           const shown = { target: ev.target, asEntered: ev.isLiteral, form: ev.form };
           result.display = formatValue(ev.value, settings, shown);
-          const answer = valueTex(ev.value, settings, shown);
-          if (!isSelfEvident(p, ev) && answer !== formula) result.tex = `${lead}${formula} = ${answer}`;
+          const parsedLine = p;
+          const u = applyUncertainty(
+            propagate(() => evaluateParsed(parsedLine, ctx).value, ev.value, !!p.monteCarlo),
+            ev.value,
+            result,
+            settings,
+            shown,
+          );
+          const answer = u.info ? measuredTex(u.value as Scalar, result.uncertainty!, settings, shown) : valueTex(ev.value, settings, shown);
+          const evident = u.info ? isTypedUncertainty(p) : isSelfEvident(p, ev);
+          if (!evident && answer !== formula) result.tex = `${lead}${formula} = ${answer}`;
+          const note = u.note ? texNote(u.note) : '';
+          result.tex += note;
           // The worked step: the same formula with the values plugged in.
           const substituted = exprTex(p, {
             settings,
             substitute: (n) => scope.get(n) ?? (CONSTANTS[n]?.substitute ? CONSTANTS[n].value : undefined),
           });
           if (substituted !== formula && substituted !== answer) {
-            result.texSteps = `${lead}${formula} = ${substituted} = ${answer}`;
+            result.texSteps = `${lead}${formula} = ${substituted} = ${answer}${note}`;
           }
           if (line.name) {
-            scope.set(line.name, ev.value);
+            scope.set(line.name, u.value);
+            if (u.info) uncertain.set(line.name, u.info);
+            else uncertain.delete(line.name);
             tables.delete(line.name);
             failed.delete(line.name);
           }
@@ -341,6 +434,7 @@ function evaluateLines(
       result.texSteps = undefined;
       if (line.name) {
         scope.delete(line.name);
+        uncertain.delete(line.name);
         functions.delete(line.name);
         tables.delete(line.name);
         failed.set(line.name, index + 1);

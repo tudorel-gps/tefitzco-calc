@@ -58,6 +58,38 @@ describe('AC circuit with phasors', () => {
   });
 });
 
+describe('Measurement uncertainty', () => {
+  const { at } = run('uncertainty');
+
+  it('R = 5.02 V / 1.07 mA = 4.6916 kΩ; u/R = √((0.03/5.02)² + (0.01/1.07)²) = 1.109 % → ± 0.052 kΩ', () => {
+    const r = at('R = V / I');
+    expect(valueIn(r.value, 'kohm')).toBeCloseTo(5.02 / 1.07, 10);
+    expect(valueIn(r.uncertainty as never, 'kohm')).toBeCloseTo((5.02 / 1.07) * Math.hypot(0.03 / 5.02, 0.01 / 1.07), 8);
+    expect(r.display).toBe('(4.69 ± 0.05) kΩ');
+    expect(at('P = V * I').display).toBe('(5.37 ± 0.06) mW'); // 5.3714 mW, same relative u
+  });
+
+  it('V_out = 12·4.71/14.69 = 3.8475 V; relative parts 0.167 %, 0.433 %, 0.340 % → u = 0.575 % = 0.0221 V', () => {
+    const r = at('V_out = V_in * R2 / (R1 + R2)');
+    const k = 9.98 / 14.69; // R1/(R1 + R2): the sensitivity to each resistor, in relative terms
+    const rel = Math.hypot(0.02 / 12, k * (0.03 / 4.71), k * (0.05 / 9.98));
+    expect(valueIn(r.value, 'V')).toBeCloseTo((12 * 4.71) / 14.69, 10);
+    expect(valueIn(r.uncertainty as never, 'V')).toBeCloseTo(((12 * 4.71) / 14.69) * rel, 8);
+    expect(r.display).toBe('(3.848 ± 0.022) V');
+  });
+
+  it('Monte Carlo agrees: the formula is nearly linear over the uncertainties', () => {
+    // The mean of 4000 draws scatters by 0.022 V/√4000 = 0.00035 V around 3.8475 V.
+    const r = at('V_out with monte carlo');
+    expect(Math.abs(valueIn(r.value, 'V') - (12 * 4.71) / 14.69)).toBeLessThan(0.0015);
+    expect(r.display).toMatch(/^\(3\.84[78] ± 0\.022\) V$/);
+  });
+
+  it('R_t = 10 kΩ ± 2.9 % → ± 290 Ω, which starts with 2, so two figures: ± 0.29 kΩ', () => {
+    expect(at('R_t = 10 kΩ ± 2.9 %').display).toBe('(10.00 ± 0.29) kΩ');
+  });
+});
+
 describe('every example', () => {
   for (const ex of EXAMPLES) {
     for (const lang of ['en', 'ro'] as Lang[]) {

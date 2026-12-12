@@ -51,8 +51,8 @@ describe('fits with units', () => {
 
   it('formats a value with its uncertainty in one unit', () => {
     const f = fitLine(I, V);
-    expect(formatUncertain(f.slope, f.slopeU, DEFAULT_SETTINGS)).toBe('(4.676 ± 0.034) kΩ');
-    expect(formatUncertain(f.intercept, f.interceptU, DEFAULT_SETTINGS)).toBe('(52 ± 83) mV');
+    expect(formatUncertain(f.slope, f.slopeU, DEFAULT_SETTINGS)).toBe('(4.68 ± 0.03) kΩ'); // u = 0.034: first digit 3, so 1 figure
+    expect(formatUncertain(f.intercept, f.interceptU, DEFAULT_SETTINGS)).toBe('(50 ± 80) mV'); // u = 83 mV → 80 mV; value to the same place
   });
 
   it('formats plain numbers and very large values', () => {

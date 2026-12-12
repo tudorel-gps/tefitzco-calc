@@ -43,7 +43,7 @@ describe('plot SVG', () => {
     expect(svg).toContain('stroke-dasharray="6 4"'); // the fit line
     // By hand: a = 23.45/5 = 4.69 kΩ, b = −0.01 V, Σr² = 0.027,
     // u(a) = sqrt(0.0135/5) = 0.052 kΩ, u(b) = sqrt(0.0135 · 0.7) = 0.097 V
-    expect(svg).toContain('Fit: slope (4.690 ± 0.052) kΩ, intercept (−10 ± 97) mV');
+    expect(svg).toContain('Fit: slope (4.69 ± 0.05) kΩ, intercept (−10 ± 100) mV');
     expect(svg).toContain('R² = 0.99975, n = 4 points');
   });
 

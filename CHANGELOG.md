@@ -18,6 +18,18 @@ uses [Semantic Versioning](https://semver.org/).
   impedances `ZL(L, f)` and `ZC(C, f)`; `series()` and `parallel()`;
   rectangular or polar display (setting, or `to polar` / `to rect` on a
   line); new example "AC circuit with phasors".
+- Uncertainty: `4.70 ± 0.05 kΩ`, `(12.0 ± 0.1) V`, `R ± 1 %`, `+/-`;
+  first-order propagation through every formula, user function and
+  `solve`, with correlations kept; `with monte carlo` for a seeded
+  simulation; results rounded by the usual rule; new example
+  "Measurement uncertainty".
+
+### Changed
+
+- Fit results (slope and intercept) are rounded with the same rule as
+  other uncertainties: 1 significant figure in the uncertainty, 2 when it
+  starts with 1 or 2.
+- "(solved numerically)" is now translated.
 
 ## [0.1.0] - 2026-12-12
 

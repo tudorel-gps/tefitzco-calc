@@ -146,6 +146,34 @@ export const EXAMPLES: Example[] = [
     ],
   },
   {
+    id: 'uncertainty',
+    title: ['Measurement uncertainty', 'Incertitudinea măsurărilor'],
+    lines: [
+      note(
+        'Resistance from a voltmeter and an ammeter reading. ± is the standard uncertainty of each reading',
+        'Rezistența din citirea unui voltmetru și a unui ampermetru. ± este incertitudinea standard a fiecărei citiri',
+      ),
+      'V = 5.02 ± 0.03 V',
+      'I = 1.07 ± 0.01 mA',
+      steps('R = V / I'),
+      steps('P = V * I'),
+      '',
+      note('A voltage divider made of two measured resistors', 'Un divizor de tensiune din două rezistoare măsurate'),
+      'V_in = 12.00 ± 0.02 V',
+      'R1 = 9.98 ± 0.05 kΩ',
+      'R2 = 4.71 ± 0.03 kΩ',
+      steps('V_out = V_in * R2 / (R1 + R2)'),
+      note('The same result by simulation, as a check', 'Același rezultat prin simulare, ca verificare'),
+      'V_out with monte carlo',
+      '',
+      note(
+        'An uncertainty in percent. A ±5 % tolerance band is not a standard uncertainty: for a uniform spread, u = 5 %/√3 = 2.9 %',
+        'O incertitudine în procente. O toleranță de ±5 % nu este o incertitudine standard: pentru o împrăștiere uniformă, u = 5 %/√3 = 2,9 %',
+      ),
+      'R_t = 10 kΩ ± 2.9 %',
+    ],
+  },
+  {
     id: 'power',
     title: ['Resistor power rating', 'Puterea nominală a rezistoarelor'],
     lines: [

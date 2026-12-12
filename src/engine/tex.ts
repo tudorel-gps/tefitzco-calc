@@ -7,12 +7,12 @@
 
 import type { MathNode } from 'mathjs';
 import type { Literal } from './literals';
-import { UNIT_CALL_PREFIX, typedNumberTex } from './literals';
+import { UNIT_CALL_PREFIX, typedNumberTex, unitTexOf } from './literals';
 import { type Value, isUnit, isVector, prettyUnitText } from './units';
 import { type FormatSettings, DEFAULT_SETTINGS, unitTex, valueTex, numberParts } from './format';
 import { CONSTANTS } from './constants';
 import { isComplexScalar } from './complex';
-import type { Parsed } from './evaluate';
+import { type Parsed, PM_PREFIX } from './evaluate';
 
 export interface TexOptions {
   settings?: FormatSettings;
@@ -266,12 +266,28 @@ class TexWriter {
     }
   }
 
+  /** a ± b, a ± 5 %, (4.70 ± 0.05) kΩ. */
+  private plusMinus(name: string, args: MathNode[]): T {
+    const kind = name[PM_PREFIX.length];
+    const typed = this.literals.get(name)?.numberText;
+    const l = typed ? { tex: typedNumberTex(typed), prec: ATOM } : this.node(unwrap(args[0]));
+    const right = unwrap(args[1]);
+    if (kind === 'r') return { tex: `${wrapIf(l, l.prec < ADD)} \\pm ${this.node(right).tex}\\,\\%`, prec: ADD };
+    const lit = right.type === 'SymbolNode' ? this.literals.get((right as unknown as { name: string }).name) : undefined;
+    if (kind === 'n' && lit?.numberText && lit.unitText) {
+      return { tex: `\\left(${l.tex} \\pm ${typedNumberTex(lit.numberText)}\\right)${unitTexOf(lit.unitText)}`, prec: MUL };
+    }
+    const r = this.node(right);
+    return { tex: `${wrapIf(l, l.prec < ADD)} \\pm ${wrapIf(r, r.prec <= ADD)}`, prec: ADD };
+  }
+
   private call(name: string, args: MathNode[]): T {
     const lit = name.startsWith(UNIT_CALL_PREFIX) ? this.literals.get(name) : undefined;
     if (lit) {
       const inner = this.node(args[0]);
       return { tex: `${inner.tex}\\,${unitTex(prettyUnitText(lit.unitText))}`, prec: MUL };
     }
+    if (name.startsWith(PM_PREFIX)) return this.plusMinus(name, args);
     const parts = args.map((x) => this.node(x).tex);
     const list = parts.join(',\\ ');
     switch (name) {

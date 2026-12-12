@@ -40,6 +40,7 @@ import {
   fromPolar,
   isZeroScalar,
 } from './complex';
+import { perturbed, type UncertainInfo } from './uncertain';
 
 /** An error meant to be shown to the person as-is. */
 export class CalcError extends Error {}
@@ -53,6 +54,8 @@ export interface UserFunction {
   scope: Map<string, Value>;
   functions: Map<string, UserFunction>;
   tables?: Map<string, DataTable>;
+  /** Uncertainties of the variables it sees. */
+  uncertain?: Map<string, UncertainInfo>;
 }
 
 export interface EvalContext {
@@ -66,6 +69,10 @@ export interface EvalContext {
   failed?: Map<string, number>;
   /** Data tables (imported CSV), used as name.column. */
   tables?: Map<string, DataTable>;
+  /** Variables that carry an uncertainty (their value in `scope` is the best estimate). */
+  uncertain?: Map<string, UncertainInfo>;
+  /** Names the uncertainty sources ("±") of the line being evaluated. */
+  lineId?: string;
 }
 
 /** An expression after parsing: the tree plus the quantity literals it uses. */
@@ -76,6 +83,8 @@ export interface Parsed {
   target?: string;
   /** "to polar" or "to rect": how to write a complex result. */
   form?: ComplexForm;
+  /** "... with monte carlo": propagate uncertainty by simulation. */
+  monteCarlo?: boolean;
 }
 
 const MAX_VECTOR = 1000;
@@ -403,7 +412,10 @@ function symbol(name: string, w: Walk): Value {
   const lit = w.literals.get(name);
   if (lit) return lit.value;
   const v = w.ctx.scope.get(name);
-  if (v !== undefined) return v;
+  if (v !== undefined) {
+    const info = w.ctx.uncertain?.get(name);
+    return info ? perturbed(info) : v;
+  }
   const table = w.ctx.tables?.get(name);
   if (table) {
     throw new CalcError(M().isTable(name, table.columns[0].name, table.columns.map((c) => c.name).join(', ')));
@@ -428,7 +440,10 @@ function callUser(f: UserFunction, args: Value[]): Value {
   const scope = new Map(f.scope);
   f.params.forEach((p, i) => scope.set(p, args[i]));
   try {
-    return walk(f.parsed.tree, { ctx: { scope, functions: f.functions, tables: f.tables }, literals: f.parsed.literals });
+    const uncertain = new Map(f.uncertain);
+    f.params.forEach((p) => uncertain.delete(p));
+    const ctx: EvalContext = { scope, functions: f.functions, tables: f.tables, uncertain, lineId: `${f.name}()` };
+    return walk(f.parsed.tree, { ctx, literals: f.parsed.literals });
   } catch (e) {
     if (e instanceof CalcError) throw new CalcError(M().inFunction(`${f.name}(${f.params.join(', ')})`, e.message));
     throw e;
@@ -491,6 +506,7 @@ function walk(node: MathNode, w: Walk): Value {
         const unit = w.literals.get(name)!.value;
         return normalize(mapValue(args[0], (s) => scalarOp('multiply', '*', s, unit)));
       }
+      if (name.startsWith(PM_PREFIX)) return plusMinus(name, args, w);
       if (name === 'table') throw new CalcError(M().tableWholeLine);
       const builtin = FUNCTIONS[name];
       const user = w.ctx.functions?.get(name);
@@ -543,6 +559,101 @@ function walk(node: MathNode, w: Walk): Value {
   }
 }
 
+// ---- "±": values with uncertainty ------------------------------------------------
+
+/** "a ± b" is rewritten as a call __pmK(a, b): K is a (absolute), r (b in %), or n (a bare number). */
+export const PM_PREFIX = '__pm';
+
+function plusMinus(name: string, args: Value[], w: Walk): Value {
+  const [l, r] = args;
+  if (isVector(l) || isVector(r)) throw new CalcError(M().pmVector);
+  realOnly(l);
+  realOnly(r);
+  const kind = name[PM_PREFIX.length];
+  let value: Scalar = l;
+  let u: Scalar = r;
+  if (kind === 'r') {
+    u = scalarOp('multiply', '*', math.abs(l as number) as Scalar, toSINumber(r) / 100);
+  } else if (kind === 'n' && typeof l === 'number' && isUnit(r)) {
+    // "4.70 ± 0.05 kΩ": the unit belongs to both numbers.
+    value = math.unit(l, r.formatUnits()) as Scalar;
+  }
+  if (!sameDims(dimsOf(value), dimsOf(u))) throw new CalcError(M().pmKinds(show(value), show(u)));
+  u = math.abs(u as number) as Scalar;
+  const source = `${w.ctx.lineId ?? 'expr'}:${name}`;
+  const zero = scalarOp('multiply', '*', u, 0);
+  return addOrSubtract('add', value, perturbed({ value: zero, parts: new Map([[source, u]]) }));
+}
+
+/** Split at commas that are not inside brackets. */
+function topLevelCommas(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    if ('(['.includes(s[i])) depth++;
+    else if (')]'.includes(s[i])) depth--;
+    else if (s[i] === ',' && depth === 0) {
+      out.push(s.slice(start, i));
+      start = i + 1;
+    }
+  }
+  out.push(s.slice(start));
+  return out;
+}
+
+function closingBracket(s: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < s.length; i++) {
+    if ('(['.includes(s[i])) depth++;
+    else if (')]'.includes(s[i]) && --depth === 0) return i;
+  }
+  return s.length;
+}
+
+const BARE_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+const PERCENT = /^((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*%$/;
+
+/**
+ * Rewrite "a ± b" as __pmK(a, b). "±" binds loosest: it takes everything to
+ * its left and right inside the same brackets (or between commas).
+ */
+export function rewritePlusMinus(text: string, literals: Map<string, Literal>, counter = { n: 0 }): string {
+  if (!text.includes('±')) return text;
+  return topLevelCommas(text)
+    .map((piece) => {
+      let out = '';
+      const at: number[] = [];
+      let i = 0;
+      while (i < piece.length) {
+        const c = piece[i];
+        if (c === '(' || c === '[') {
+          const j = closingBracket(piece, i);
+          out += c + rewritePlusMinus(piece.slice(i + 1, j), literals, counter) + (piece[j] ?? '');
+          i = j + 1;
+          continue;
+        }
+        if (c === '±') at.push(out.length);
+        out += c;
+        i++;
+      }
+      if (!at.length) return out;
+      if (at.length > 1) throw new CalcError(M().pmOne);
+      const left = out.slice(0, at[0]).trim();
+      const right = out.slice(at[0] + 1).trim();
+      if (!left || !right) throw new CalcError(M().pmMissing);
+      const k = counter.n++;
+      const pct = PERCENT.exec(right);
+      if (pct) return ` ${PM_PREFIX}r${k}((${left}), ${pct[1]}) `;
+      if (!BARE_NUMBER.test(left)) return ` ${PM_PREFIX}a${k}((${left}), (${right})) `;
+      // Keep the number as typed ("4.70", not 4.7) for the typeset formula.
+      const name = `${PM_PREFIX}n${k}`;
+      literals.set(name, { source: left, value: Number(left), numberText: left, unitText: '' });
+      return ` ${name}((${left}), (${right})) `;
+    })
+    .join(',');
+}
+
 function syntaxMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (/Unexpected end of expression/.test(msg)) return M().endsEarly;
@@ -572,13 +683,19 @@ export function normalizeName(name: string): string {
   return name.replace(/µ/g, 'μ').replace(/ϵ/g, 'ε');
 }
 
+const MONTE_CARLO = /\s+with\s+monte\s*carlo\s*$/i;
+
 const FORMS: Record<string, ComplexForm> = { polar: 'polar', rect: 'rect', rectangular: 'rect' };
 
 /** Parse an expression (with an optional "to unit"). Throws CalcError on bad syntax. */
 export function parseExpression(text: string, allowTo = true): Parsed {
+  const mc = MONTE_CARLO.exec(text);
+  if (mc) text = text.slice(0, mc.index);
+  const monteCarlo = mc ? true : undefined;
   const { expr, target } = allowTo ? splitTo(text) : { expr: text, target: undefined };
   if (!expr.trim()) throw new CalcError(target !== undefined ? M().nothingBeforeTo : M().nothingToCalculate);
-  const { text: rewritten, literals } = rewriteLiterals(expr);
+  const { text: withLiterals, literals } = rewriteLiterals(expr.replace(/\+\/-/g, '±'));
+  const rewritten = rewritePlusMinus(withLiterals, literals);
   let tree: MathNode;
   try {
     tree = math.parse(normalizeName(rewritten).replace(/[×·]/g, '*').replace(/−/g, '-'));
@@ -586,7 +703,7 @@ export function parseExpression(text: string, allowTo = true): Parsed {
     throw new CalcError(rewritten.includes('∠') ? M().phasorSyntax : syntaxMessage(e));
   }
   const form = target === undefined ? undefined : FORMS[target.trim().toLowerCase()];
-  if (form) return { tree, literals, form };
+  if (form) return { tree, literals, form, monteCarlo };
   let unitText: string | undefined;
   if (target !== undefined) {
     unitText = normalizeUnitText(target).replace(/\s+/g, '');
@@ -596,7 +713,7 @@ export function parseExpression(text: string, allowTo = true): Parsed {
       throw new CalcError(M().unknownUnit(target));
     }
   }
-  return { tree, literals, target: unitText };
+  return { tree, literals, target: unitText, monteCarlo };
 }
 
 export interface Evaluated {

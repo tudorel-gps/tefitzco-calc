@@ -348,3 +348,70 @@ export function valueTex(v: Value, settings: FormatSettings = DEFAULT_SETTINGS, 
   if (c.unit === '°') return `${num}^{\\circ}`;
   return `${num}\\,${unitTex(c.unit)}`;
 }
+
+// ---- values with uncertainty ----------------------------------------------------
+
+export interface MeasuredParts {
+  /** Value and uncertainty as rounded text, e.g. "4.70" and "0.05". */
+  value: string;
+  u: string;
+  /** Power of ten taken out of both (0 for none). */
+  exponent: number;
+  /** Pretty unit text, '' for a plain number. */
+  unit: string;
+}
+
+/**
+ * Round a value and its standard uncertainty the usual way: the uncertainty
+ * to 2 significant figures when its first digit is 1 or 2, otherwise to 1,
+ * and the value to the same decimal place. 4.7032 ± 0.0468 → 4.70 ± 0.05;
+ * 30.64 ± 0.1525 → 30.64 ± 0.15.
+ */
+export function measuredParts(v: Scalar, u: Scalar, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): MeasuredParts {
+  const c = choose(v, settings, { target: opts.target });
+  const x = c.x;
+  const ux = isUnit(u) ? Math.abs(c.mathUnit ? u.toNumber(c.mathUnit) : u.toSI().toNumber()) : Math.abs(u as number);
+  if (!(ux > 0) || !Number.isFinite(ux)) {
+    const { mantissa, exponent } = numberParts(x, settings);
+    return { value: mantissa, u: '0', exponent, unit: c.unit };
+  }
+  // First digit, without floating-point noise (0.03 / 0.01 is 2.9999999999999996, and a
+  // propagated uncertainty carries about 10⁻¹¹ of relative noise).
+  const firstDigit = (n: number, e: number) => Math.floor(Number((n / 10 ** e).toPrecision(9)));
+  let lead = exponentOf(Number(ux.toPrecision(9)));
+  let digits = firstDigit(ux, lead) <= 2 ? 2 : 1;
+  let place = lead - digits + 1; // power of ten of the last digit kept
+  // Rounding can carry into a new digit (0.096 → 0.10): recount from the rounded value.
+  const rounded = Number((Math.round(ux / 10 ** place) * 10 ** place).toPrecision(9));
+  if (exponentOf(rounded) !== lead) {
+    lead = exponentOf(rounded);
+    digits = firstDigit(rounded, lead) <= 2 ? 2 : 1;
+    place = lead - digits + 1;
+  }
+  // A power of ten for very large or small numbers, or when the notation asks for one.
+  const big = Math.max(Math.abs(x), ux);
+  let exponent = 0;
+  if (settings.notation === 'scientific') exponent = exponentOf(big);
+  else if (settings.notation === 'engineering' || big >= 1e6 || big < 1e-3) exponent = Math.floor(exponentOf(big) / 3) * 3;
+  const decimals = Math.max(0, exponent - place);
+  const fix = (n: number) => (Math.round(n / 10 ** place) * 10 ** place / 10 ** exponent).toFixed(Math.min(20, decimals));
+  return { value: fix(x), u: fix(ux), exponent, unit: c.unit };
+}
+
+/** "(4.70 ± 0.05) kΩ", "(1.23 ± 0.05)×10⁻⁹", "0.52 ± 0.03". */
+export function formatMeasured(v: Scalar, u: Scalar, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  const m = measuredParts(v, u, settings, opts);
+  const core = `${m.value} ± ${m.u}`;
+  const withExp = m.exponent ? `(${core})×10${superscript(m.exponent)}` : core;
+  if (!m.unit) return withExp;
+  return m.exponent ? `${withExp} ${m.unit}` : `(${core}) ${m.unit}`;
+}
+
+export function measuredTex(v: Scalar, u: Scalar, settings: FormatSettings = DEFAULT_SETTINGS, opts: FormatOptions = {}): string {
+  const m = measuredParts(v, u, settings, opts);
+  const core = `${m.value} \\pm ${m.u}`;
+  const unit = m.unit ? (m.unit === '°' ? '^{\\circ}' : `\\,${unitTex(m.unit)}`) : '';
+  const exp = m.exponent ? `\\times 10^{${m.exponent}}` : '';
+  if (!m.unit && !m.exponent) return core;
+  return `\\left(${core}\\right)${exp}${unit}`;
+}

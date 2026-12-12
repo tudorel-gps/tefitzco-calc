@@ -157,7 +157,7 @@ describe('plotting data', () => {
     const p = plotOf([...lines, 'plot meas.V vs meas.I with fit']);
     expect(p.fits).toHaveLength(1);
     const f = p.fits[0];
-    expect(f).toMatchObject({ series: 0, slope: '(4.676 ± 0.034) kΩ', intercept: '(52 ± 83) mV', r2: '0.99984', n: 5 });
+    expect(f).toMatchObject({ series: 0, slope: '(4.68 ± 0.03) kΩ', intercept: '(50 ± 80) mV', r2: '0.99984', n: 5 });
     expect(f.x).toEqual([0, 4]);
     expect(f.y[0]).toBeCloseTo(0.052, 9);
     expect(f.y[1]).toBeCloseTo(18.756, 9);

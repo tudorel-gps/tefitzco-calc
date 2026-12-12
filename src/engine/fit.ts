@@ -14,7 +14,7 @@ import { M } from './messages';
 import type { Unit } from 'mathjs';
 import { math, type Scalar, isUnit, dimsOf, sameDims, describeKind } from './units';
 import { CalcError, toSINumber } from './evaluate';
-import { commonUnit, numberParts, type FormatSettings } from './format';
+import { commonUnit, formatMeasured, numberParts, type FormatSettings } from './format';
 import { prettyUnitText, superscript } from './units';
 
 export interface LineFitNumbers {
@@ -111,8 +111,9 @@ export function fitLine(xs: Scalar[], ys: Scalar[]): LineFit {
 }
 
 /**
- * "(4.703 ± 0.052) kΩ": the uncertainty to 2 significant figures and the
- * value to the same decimal place, both in one unit chosen for the value.
+ * "(4.70 ± 0.05) kΩ": rounded like every value with an uncertainty (see
+ * measuredParts: 1 significant figure, 2 when the first digit is 1 or 2),
+ * in one unit chosen for the value.
  */
 export function formatUncertain(v: Scalar, u: Scalar | undefined, settings: FormatSettings): string {
   const unit = isUnit(v) ? commonUnit([v], { ...settings, notation: 'auto' }) ?? '' : '';
@@ -125,14 +126,5 @@ export function formatUncertain(v: Scalar, u: Scalar | undefined, settings: Form
     const { mantissa, exponent } = numberParts(x, settings);
     return withUnit(exponent ? `${mantissa}×10${superscript(exponent)}` : mantissa, false);
   }
-  const ux = Math.abs(num(u));
-  // A common power of ten when the numbers are very large or small.
-  const big = Math.max(Math.abs(x), ux);
-  const exp = big >= 1e5 || big < 1e-3 ? Math.floor(Math.log10(big) / 3) * 3 : 0;
-  const xs = x / 10 ** exp;
-  const us = ux / 10 ** exp;
-  const decimals = Math.max(0, Math.min(15, 1 - Math.floor(Math.log10(us))));
-  const body = `${xs.toFixed(decimals)} ± ${us.toFixed(decimals)}`.replace(/-/g, '−');
-  if (exp) return `(${body})×10${superscript(exp)}${pretty ? ` ${pretty}` : ''}`;
-  return withUnit(body, true);
+  return formatMeasured(v, u, { ...settings, notation: 'auto' }).replace(/-/g, '−');
 }
