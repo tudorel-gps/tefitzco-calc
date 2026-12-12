@@ -26,7 +26,7 @@ export const PLACEHOLDER_PREFIX = '__q';
 
 const IDENT_CHAR = /[A-Za-z0-9_Ͱ-ϿµΩ°]/;
 const NUMBER = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/;
-const ATOM = /^(?:[A-Za-zµμΩΩ°][A-Za-zΩΩ]*)(?:\^\(?-?\d+(?:\.\d+)?\)?)?/;
+const ATOM = /^(?:[A-Za-zµμΩΩ°][A-Za-zΩΩ]*)(?:\^(?:-?\d+(?:\.\d+)?|\(-?\d+(?:\.\d+)?\)))?/;
 
 /** Try to read one unit atom (with optional power) at `s[i]`. Returns its end, or -1. */
 function readAtom(s: string, i: number): number {
@@ -51,6 +51,14 @@ export function readUnit(s: string, i: number): number {
   return end;
 }
 
+function makeUnit(n: number, unitText: string): Unit | undefined {
+  try {
+    return math.unit(n, unitText);
+  } catch {
+    return undefined; // not a unit after all: leave the text for the parser
+  }
+}
+
 /** Replace every "number unit" literal with a placeholder symbol. */
 export function rewriteLiterals(expr: string): Rewritten {
   const literals = new Map<string, Literal>();
@@ -72,13 +80,10 @@ export function rewriteLiterals(expr: string): Rewritten {
       let j = numEnd;
       while (j < expr.length && (expr[j] === ' ' || expr[j] === '\t')) j++;
       const unitEnd = readUnit(expr, j);
-      if (unitEnd > 0) {
-        const unitText = normalizeUnitText(expr.slice(j, unitEnd));
+      const value = unitEnd > 0 ? makeUnit(Number(num[0]), normalizeUnitText(expr.slice(j, unitEnd))) : undefined;
+      if (value) {
         const name = `${PLACEHOLDER_PREFIX}${literals.size}`;
-        literals.set(name, {
-          source: expr.slice(i, unitEnd),
-          value: math.unit(Number(num[0]), unitText),
-        });
+        literals.set(name, { source: expr.slice(i, unitEnd), value });
         out += ` ${name} `;
         i = unitEnd;
       } else {
