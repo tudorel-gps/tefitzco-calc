@@ -4,9 +4,8 @@ Tefitzco is a family of small, free, open-source tools for engineers
 and students. Each tool does one job well, runs entirely in the browser and
 lives on its own subdomain of tefitzco.com.
 
-Status as checked on 13 December 2026: **one tool is live (Calc), two are
-ready to publish (Plot and Lab), one is being built by someone else
-(Filters)**; the rest are ideas with a name and a purpose, not products.
+Status as checked on 13 December 2026: **three tools are live (Calc, Plot
+and Lab), one is being built by someone else (Filters)**; the rest are ideas with a name and a purpose, not products.
 "Ready to publish" means the code builds, its tests pass and it was checked
 in a browser, but the site is not online yet.
 
@@ -34,8 +33,8 @@ LTspice `.raw` files; Lab points to Plot for `.raw` files.
 | Subdomain | Tool | Purpose | Status |
 |---|---|---|---|
 | (not decided here) | Filters | Design a filter. | In progress, built by someone else; not part of these repositories |
-| plot.tefitzco.com | **Tefitzco Plot** | Present LTspice simulation results (.raw files) as report-ready plots: stacked plots, Bode, X-Y, `.step` runs, cursors, measurements, exports (SVG, PNG, SVG for PDF, CSV). | Ready to publish: builds, 144 tests, checked in a browser with real LTspice files; works offline after the first visit (PWA). open source ([repository](https://github.com/tudorel-gps/tefitzco-plot)); site not online |
-| lab.tefitzco.com | **Lab data plotter** | Analyse measurements: least-squares fits with uncertainties (weighted or not), clean plots, a printable millimetre graph-paper guide with the points in mm; opens CSV files from Plot. | Ready to publish: builds, 72 tests, checked in a browser; open source ([repository](https://github.com/tudorel-gps/lab-data-plotter)); site not online. English only, light theme only |
+| plot.tefitzco.com | **Tefitzco Plot** | Present LTspice simulation results (.raw files) as report-ready plots: stacked plots, Bode, X-Y, `.step` runs, cursors, measurements, exports (SVG, PNG, SVG for PDF, CSV). | Live at plot.tefitzco.com: 144 tests, checked in a browser with real LTspice files; works offline after the first visit (PWA); open source ([repository](https://github.com/tudorel-gps/tefitzco-plot)) |
+| lab.tefitzco.com | **Lab data plotter** | Analyse measurements: least-squares fits with uncertainties (weighted or not), clean plots, a printable millimetre graph-paper guide with the points in mm; opens CSV files from Plot. | Live at lab.tefitzco.com: 72 tests, checked in a browser; open source ([repository](https://github.com/tudorel-gps/lab-data-plotter)). English only, light theme only |
 | calc.tefitzco.com | **Tefitzco Calc** | Calculate: an engineering notebook with units, complex numbers and uncertainties, typeset results, steps, plots of functions and small tables, reports; imports CSV as a data table. | Live at calc.tefitzco.com; open source ([repository](https://github.com/tudorel-gps/tefitzco-calc)) |
 | math.tefitzco.com | Everyday maths | Small calculators and explanations for everyday maths (percentages, proportions, conversions). | Planned |
 | sim.tefitzco.com | Circuit simulator | Simulate simple circuits in the browser for learning. | Planned |
