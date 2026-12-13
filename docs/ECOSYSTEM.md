@@ -1,22 +1,44 @@
 # The Tefitzco family of tools
 
-Tefitzco is a planned family of small, free, open-source tools for engineers
+Tefitzco is a family of small, free, open-source tools for engineers
 and students. Each tool does one job well, runs entirely in the browser and
 lives on its own subdomain of tefitzco.com.
 
-This document describes the plan. **Only Tefitzco Calc exists today**; the
-other tools are ideas with a name and a purpose, not products. Their
-descriptions will change as they are designed.
+Status as checked on 13 December 2026: **one tool is live (Calc), two are
+ready to publish (Plot and Lab), one is being built by someone else
+(Filters)**; the rest are ideas with a name and a purpose, not products.
+"Ready to publish" means the code builds, its tests pass and it was checked
+in a browser, but the site is not online yet.
+
+## The chain
+
+Four of the tools form a chain. Each does one job and hands its data to the
+next as a CSV file in one shared format, described in
+[CSV-FORMAT.md](CSV-FORMAT.md):
+
+```
+filters → plot → lab → calc
+```
+
+Filters designs a filter, Plot presents its simulation, Lab analyses the
+measurements, Calc calculates with the results.
+
+Each tool's page says its role in one sentence, what it does **not** do,
+and links the others under "See also"; each README has a "Role in the
+ecosystem" section. When you try in one tool what another does better, it
+says so: Calc points to Lab for fits with error bars and to Plot for
+LTspice `.raw` files; Lab points to Plot for `.raw` files.
 
 ## The tools
 
 | Subdomain | Tool | Purpose | Status |
 |---|---|---|---|
-| calc.tefitzco.com | **Tefitzco Calc** | Engineering calculation notebook with units: typeset results, steps, plots, data, reports. | Working, open source ([repository](https://github.com/tudorel-gps/tefitzco-calc)), live at calc.tefitzco.com |
-| lab.tefitzco.com | Lab data plotter | Turn measured lab data into clean plots and fits for lab reports. | Planned |
+| (not decided here) | Filters | Design a filter. | In progress, built by someone else; not part of these repositories |
+| plot.tefitzco.com | **Tefitzco Plot** | Present LTspice simulation results (.raw files) as report-ready plots: stacked plots, Bode, X-Y, `.step` runs, cursors, measurements, exports (SVG, PNG, SVG for PDF, CSV). | Ready to publish: builds, 144 tests, checked in a browser with real LTspice files; works offline after the first visit (PWA). Repository `tefitzco-plot` not published yet; site not online |
+| lab.tefitzco.com | **Lab data plotter** | Analyse measurements: least-squares fits with uncertainties (weighted or not), clean plots, a printable millimetre graph-paper guide with the points in mm; opens CSV files from Plot. | Ready to publish: builds, 72 tests, checked in a browser; open source ([repository](https://github.com/tudorel-gps/lab-data-plotter)); site not online. English only, light theme only |
+| calc.tefitzco.com | **Tefitzco Calc** | Calculate: an engineering notebook with units, complex numbers and uncertainties, typeset results, steps, plots of functions and small tables, reports; imports CSV as a data table. | Live at calc.tefitzco.com; open source ([repository](https://github.com/tudorel-gps/tefitzco-calc)) |
 | math.tefitzco.com | Everyday maths | Small calculators and explanations for everyday maths (percentages, proportions, conversions). | Planned |
 | sim.tefitzco.com | Circuit simulator | Simulate simple circuits in the browser for learning. | Planned |
-| plot.tefitzco.com | Tefitzco Plot | Show LTspice simulation results (.raw files) as report-ready plots; exchanges data with the other tools as CSV. | In development: opens LTspice .raw files and plots their signals in stacked plots, Bode (magnitude and phase) or X-Y, with .step runs (colours, run selection, legend), zoom, log/linear axes, two cursors, Bode −3 dB / margins and measurements (min, max, mean, RMS, frequency), report styling and exports (SVG, PNG, SVG for PDF, clipboard, CSV with `name [unit]` headers that Calc reads); repository `tefitzco-plot` not published |
 | tools.tefitzco.com | Tool directory | One page that lists the tools and links to them. | Planned |
 
 New tools start from the
@@ -40,11 +62,13 @@ Every Tefitzco tool follows these rules:
 - **Correct before clever**: calculations are tested against values worked
   out by hand or taken from cited sources; limitations are written down.
 - **English and Romanian**: every visible text in both languages, with room
-  for more.
+  for more. (The Lab data plotter is English only for now.)
 - **Accessible and printable**: keyboard use, screen-reader labels, light
-  and dark themes, clean printouts.
+  and dark themes (not yet in Lab), clean printouts.
+- **Works offline**: after the first visit each site keeps its files in the
+  browser (a service worker) and opens without a connection.
 - **Same look and footer**: "Made by Tefitzco", contact@tefitzco.com, the
-  GitHub link and the MIT license on every page.
+  GitHub link, the MIT license and the third-party licenses on every page.
 
 ## Contribution philosophy
 

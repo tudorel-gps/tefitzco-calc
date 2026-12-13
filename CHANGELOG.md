@@ -6,6 +6,21 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (the Tefitzco family)
+
+- docs/CSV-FORMAT.md: the one CSV format the tools exchange (UTF-8, comma,
+  decimal point, `name [unit]` header, `#` comments), with a real export
+  from Tefitzco Plot as the example.
+- CSV import skips `#` comment lines; error messages give the line of the
+  file. Tests read real Plot exports.
+- A "See also" block: Calc's role, what it does not do, and the chain
+  filters → plot → lab → calc, in English and Romanian.
+- `plot ... with error bars` (or weights, a weighted fit) says to use the
+  Lab data plotter; a `.raw` file in Import CSV, a data box or Open file
+  says to use Tefitzco Plot.
+- docs/ECOSYSTEM.md: each tool's real status; README: "Role in the
+  ecosystem".
+
 ### Fixed
 
 - `3 + 4i` with no `i` defined now says to use j for the imaginary unit,

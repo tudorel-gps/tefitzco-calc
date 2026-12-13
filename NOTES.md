@@ -596,6 +596,22 @@ left − right = 0:
   the value to the same decimal place: "(4.676 ± 0.034) kΩ". With two points
   the line is exact and no uncertainty is given. The slope's unit is y/x, so
   V against I gives a resistance.
+- **Calc's role in the family** (docs/ECOSYSTEM.md): Calc calculates. Its
+  plots are for functions and small tables; fits with error bars or weights
+  belong to the Lab data plotter, LTspice `.raw` files to Tefitzco Plot. A
+  plot line asking for error bars, weights or a weighted fit
+  (`... with error bars`) gives a short message pointing to Lab instead of
+  being half-supported; a `.raw` file given to Import CSV, a data box or
+  Open file gives a message pointing to Plot. The page has a "See also"
+  block with the role, what Calc does not do and the chain of tools.
+- **Shared CSV format** (docs/CSV-FORMAT.md): the one format Plot writes
+  and Lab and Calc read. Calc skips `#` comment lines (Plot writes three
+  above the header) and its error messages count rows as lines of the file.
+  `tests/csvformat.test.ts` reads two real Plot exports
+  (`tests/fixtures/`) and checks numbers worked out by hand; the same
+  divider export, fitted in Lab, gives slope 0.6666644, and Calc's
+  20·log10(max V_out / max V_in) = −3.522 dB matches 20·log10(2/3) =
+  −3.5218 dB.
 
 ### Notebooks, files and links (Stage 4)
 
