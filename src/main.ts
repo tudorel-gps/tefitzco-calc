@@ -293,7 +293,11 @@ function makeRow(): Row {
     recalc();
   });
   dataOpen.addEventListener('click', () =>
-    pickTextFile('.csv,.tsv,.txt,text/csv,text/plain', (text) => {
+    pickTextFile('.csv,.tsv,.txt,text/csv,text/plain', (text, name) => {
+      if (/\.raw$/i.test(name)) {
+        toast(words().rawToPlot);
+        return;
+      }
       remember();
       doc.data[rows.indexOf(row)] = text;
       dataText.value = text;
@@ -467,6 +471,10 @@ function saveFile(): void {
 
 function openFile(): void {
   pickTextFile('.json,application/json', (text, name) => {
+    if (/\.raw$/i.test(name)) {
+      toast(words().rawToPlot);
+      return;
+    }
     try {
       replaceDoc(parse(text), fill(words().openedFile, { name }));
     } catch (e) {
@@ -546,6 +554,10 @@ function preparePrint(): void {
 
 function importCsv(): void {
   pickTextFile('.csv,.tsv,.txt,text/csv,text/plain', (text, file) => {
+    if (/\.raw$/i.test(file)) {
+      toast(words().rawToPlot);
+      return;
+    }
     const taken = new Set(doc.lines.map((l) => /^\s*([^\s=]+)\s*=/.exec(l)?.[1]));
     // "Cooling run 2.csv" -> coolingRun2 (an underscore would show as a subscript).
     const parts = file.replace(/\.[^.]*$/, '').split(/[^A-Za-z0-9]+/).filter(Boolean);

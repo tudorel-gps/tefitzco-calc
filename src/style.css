@@ -312,6 +312,11 @@ main { max-width: 76rem; margin: 1.25rem auto; padding: 0 1rem; }
 /* ---- help, footer, toast, dialogs ------------------------------------------------ */
 
 .help { margin-top: 1rem; color: var(--muted); font-size: 0.9rem; }
+.family { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule, #ddd); max-width: 46rem; font-size: 0.95rem; }
+.family h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+.family p { margin: 0.3rem 0; }
+.family .not-do, .family .chain-here { color: var(--muted); }
+.family ol { margin: 0.3rem 0; padding-left: 1.4rem; }
 .help summary { cursor: pointer; color: var(--accent); }
 .help code { font-family: var(--mono); color: var(--ink); }
 .help li { margin: 0.3rem 0; }
@@ -414,7 +419,7 @@ kbd {
     color-scheme: light;
   }
   body { background: #fff; font-size: 11pt; }
-  .bar, .foot, .help, .skip, .toast, dialog, .steps, .data-box, .plot-bar, .readout, .doc-head label, .num { display: none !important; }
+  .bar, .foot, .help, .family, .skip, .toast, dialog, .steps, .data-box, .plot-bar, .readout, .doc-head label, .num { display: none !important; }
   main { max-width: none; margin: 0; padding: 0; }
   .print-meta { display: block; margin-bottom: 6mm; border-bottom: 1px solid #999; padding-bottom: 3mm; }
   .print-meta h1 { font-size: 18pt; margin: 0 0 1mm; }

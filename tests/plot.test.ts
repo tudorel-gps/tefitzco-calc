@@ -28,6 +28,10 @@ describe('reading a plot line', () => {
     });
     expect(parsePlotSpec('f(x) for x from -1 to 1').forVar).toEqual({ name: 'x', from: '-1', to: '1' });
     expect(parsePlotSpec('meas.V vs meas.I with fit')).toEqual({ series: [{ y: 'meas.V', x: 'meas.I' }], forVar: undefined, fit: true });
+    // Fits with error bars or weights are Lab's job: a short message points there.
+    for (const t of ['meas.V vs meas.I with weighted fit', 'meas.V vs meas.I with error bars', 'meas.V vs meas.I with errorbars', 'meas.V vs meas.I with uncertainties', 'meas.V vs meas.I with weights']) {
+      expect(() => parsePlotSpec(t)).toThrow('use Lab (lab.tefitzco.com)');
+    }
   });
 
   it('shares the last "vs" with the curves before it', () => {

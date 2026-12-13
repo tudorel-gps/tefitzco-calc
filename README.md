@@ -29,6 +29,25 @@ clean report, without an account and without sending your work anywhere. It
 is the first tool of the planned Tefitzco family (see
 [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md)).
 
+## Role in the ecosystem
+
+The Tefitzco tools form a chain. Each does one job and passes its data to the next as a CSV file in one shared format ([CSV-FORMAT.md](https://github.com/tudorel-gps/tefitzco-calc/blob/main/docs/CSV-FORMAT.md)):
+
+```
+filters → plot → lab → calc
+```
+
+- Filters: design a filter (a separate project, made by someone else).
+- [Tefitzco Plot](https://plot.tefitzco.com): present LTspice simulation results as report-ready plots.
+- [Lab data plotter](https://lab.tefitzco.com): analyse measurements: fits with uncertainties, plots, a millimetre graph-paper guide.
+- **Tefitzco Calc**: calculate: formulas, units, complex numbers, uncertainties; plots only of functions and small tables. ← this tool
+
+What Tefitzco Calc does **not** do: regressions with error bars or weights
+on measurements (use Lab; a plot line `... with error bars` or `with
+weighted fit` says so), LTspice `.raw` files (use Plot; importing one says
+so). Its plots are for functions and small tables; its `with fit` is a plain
+straight line. Data comes in as CSV (**Import CSV…**), in the shared format.
+
 ## Features
 
 - **Calculations with units**: SI units and prefixes, common non-SI units

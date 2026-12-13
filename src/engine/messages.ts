@@ -183,6 +183,7 @@ const en = {
   cantFit: (label: string, msg: string) => `Can't fit ${label}: ${msg}`,
   fitCount: (a: number, b: number) => `A fit needs the same number of x and y values (got ${a} and ${b}).`,
   fitTwoPoints: 'A straight-line fit needs at least 2 points.',
+  fitToLab: 'Calc fits a plain straight line only. For fits to measurements with error bars or weights, use Lab (lab.tefitzco.com): import the same CSV there.',
   fitDistinctX: 'A straight-line fit needs at least two different x values.',
   fitMix: (axis: 'x' | 'y', a: string, b: string) => `The ${axis} values mix ${a} and ${b}.`,
 
@@ -437,6 +438,7 @@ const ro: Messages = {
   cantFit: (label, msg) => `Nu pot trasa dreapta de regresie pentru ${label}: ${msg}`,
   fitCount: (a, b) => `Dreapta de regresie are nevoie de tot atâtea valori x câte valori y (a primit ${a} și ${b}).`,
   fitTwoPoints: 'Dreapta de regresie are nevoie de cel puțin 2 puncte.',
+  fitToLab: 'Calc face doar o dreaptă de regresie simplă. Pentru regresii pe măsurători cu bare de eroare sau ponderi folosiți Lab (lab.tefitzco.com): importați acolo același CSV.',
   fitDistinctX: 'Dreapta de regresie are nevoie de cel puțin două valori x diferite.',
   fitMix: (axis, a, b) => `Valorile ${axis} amestecă ${a} și ${b}.`,
 

@@ -103,11 +103,14 @@ function splitTop(text: string, sep: RegExp): string[] {
 const NAME = '[A-Za-z_\\u00B5\\u0370-\\u03FF][A-Za-z0-9_\\u00B5\\u0370-\\u03FF]*';
 const FOR = new RegExp(`\\s+for\\s+(${NAME})\\s*(?:=|\\s+from\\s+)\\s*(.+?)\\s+to\\s+(.+)$`);
 const WITH_FIT = /\s+with\s+(?:a\s+)?(?:linear\s+|straight[- ]line\s+)?fit\s*$/i;
+// Fits with error bars or weights belong in Lab (the Tefitzco tool for measurements).
+const WITH_ERROR_BARS = /\s+with\s+(?:a\s+)?(?:weighted\s+(?:linear\s+|straight[- ]line\s+)?fit|error[- ]?bars?|uncertaint(?:y|ies)|weights?)\b.*$/i;
 
 /** Read the text after "plot". Throws CalcError if it can't be read. */
 export function parsePlotSpec(text: string): PlotSpec {
   let rest = text.trim();
   if (!rest) throw new CalcError(M().plotWhat);
+  if (WITH_ERROR_BARS.test(rest)) throw new CalcError(M().fitToLab);
   const fit = WITH_FIT.test(rest);
   rest = rest.replace(WITH_FIT, '');
   let forVar: PlotSpec['forVar'];
