@@ -10,6 +10,7 @@ filters → plot → lab → calc
 
 | Tool | Writes | Reads |
 |---|---|---|
+| Filter Studio (not deployed yet) | yes: "Export CSV", the response of the designed filter (`frequency [Hz],gain dB [],phase [deg]`, the standard components in comments) | no |
 | Tefitzco Plot (plot.tefitzco.com) | yes: "CSV of the data in view" | no (it reads LTspice files) |
 | Lab data plotter (lab.tefitzco.com) | no | yes: "Open CSV file", with a choice of columns |
 | Tefitzco Calc (calc.tefitzco.com) | no | yes: "Import CSV…", the file becomes a data table (`meas = csv`) whose columns are vectors with units (`meas.V_out`) |
@@ -71,6 +72,21 @@ V1 [V],V(in) [V],V(out) [V]
 The whole file is `tests/fixtures/plot-divider_dc.csv` in this repository;
 `tests/csvformat.test.ts` reads it as Calc does (`d = csv`), and the Lab
 data plotter's `src/lib/csvTable.test.ts` reads the same file and fits it.
+
+## End-to-end tests
+
+`tests/chain.test.ts` (here) and `src/lib/chain.test.ts` (Lab) read
+byte-for-byte copies of files written by the other tools, and each writer
+pins its own output with a test, so a change on either side fails a test:
+
+| Fixture | Written and pinned by | Read by |
+|---|---|---|
+| `plot-divider47_dc.csv` | Plot, `tests/chain.test.ts`, from `samples/divider47_dc.raw` | Lab (linear fit = 2.2/6.9), Calc |
+| `plot-filters_sk_butter_ac.csv` | Plot, from `samples/filters_sk_butter_ac.raw` | Lab, Calc |
+| `filters-sk_butter.csv` | Filter Studio, `tests/chain.test.ts` | Lab (compared with the LTspice run, < 0.05 dB), Calc |
+
+When a writer changes its export on purpose, update its fixture and the
+copies in Lab and Calc in the same change.
 
 ## What each reader also accepts
 
