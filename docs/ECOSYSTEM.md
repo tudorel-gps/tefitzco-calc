@@ -16,7 +16,7 @@ descriptions will change as they are designed.
 | lab.tefitzco.com | Lab data plotter | Turn measured lab data into clean plots and fits for lab reports. | Planned |
 | math.tefitzco.com | Everyday maths | Small calculators and explanations for everyday maths (percentages, proportions, conversions). | Planned |
 | sim.tefitzco.com | Circuit simulator | Simulate simple circuits in the browser for learning. | Planned |
-| plot.tefitzco.com | LTspice plot tool | Open LTspice simulation results and make publication-ready plots. | Planned |
+| plot.tefitzco.com | Tefitzco Plot | Show LTspice simulation results (.raw files) as report-ready plots; exchanges data with the other tools as CSV. | In development: stage 1 (the .raw parser, tested on real LTspice files) done; no plots yet; repository `tefitzco-plot` not published |
 | tools.tefitzco.com | Tool directory | One page that lists the tools and links to them. | Planned |
 
 New tools start from the
