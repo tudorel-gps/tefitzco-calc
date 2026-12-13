@@ -16,7 +16,7 @@ descriptions will change as they are designed.
 | lab.tefitzco.com | Lab data plotter | Turn measured lab data into clean plots and fits for lab reports. | Planned |
 | math.tefitzco.com | Everyday maths | Small calculators and explanations for everyday maths (percentages, proportions, conversions). | Planned |
 | sim.tefitzco.com | Circuit simulator | Simulate simple circuits in the browser for learning. | Planned |
-| plot.tefitzco.com | Tefitzco Plot | Show LTspice simulation results (.raw files) as report-ready plots; exchanges data with the other tools as CSV. | In development: opens LTspice .raw files and plots their signals in stacked plots, Bode (magnitude and phase) or X-Y, with .step runs (colours, run selection, legend), zoom, log/linear axes, two cursors, Bode −3 dB / margins and measurements (min, max, mean, RMS, frequency), report styling; exports not yet; repository `tefitzco-plot` not published |
+| plot.tefitzco.com | Tefitzco Plot | Show LTspice simulation results (.raw files) as report-ready plots; exchanges data with the other tools as CSV. | In development: opens LTspice .raw files and plots their signals in stacked plots, Bode (magnitude and phase) or X-Y, with .step runs (colours, run selection, legend), zoom, log/linear axes, two cursors, Bode −3 dB / margins and measurements (min, max, mean, RMS, frequency), report styling and exports (SVG, PNG, SVG for PDF, clipboard, CSV with `name [unit]` headers that Calc reads); repository `tefitzco-plot` not published |
 | tools.tefitzco.com | Tool directory | One page that lists the tools and links to them. | Planned |
 
 New tools start from the
