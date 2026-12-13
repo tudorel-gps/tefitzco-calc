@@ -5,8 +5,11 @@
 
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+// fileURLToPath decodes %20 and drive letters; .pathname does not, so a
+// checkout in a folder with spaces failed to build on Windows.
+const root = fileURLToPath(new URL('..', import.meta.url));
 const nm = join(root, 'node_modules');
 
 // Libraries bundled into the site: KaTeX (with its fonts), math.js and the
