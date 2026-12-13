@@ -54,6 +54,9 @@ is the first tool of the planned Tefitzco family (see
   you type, `\angle` for ∠ and `\pm` for ±, undo/redo for the whole
   notebook, `## Sections` with a table of contents, comments, and "did you
   mean" hints.
+- **Works offline**: after the first visit the app is stored in the
+  browser and can be installed like an app ("Install" in the browser
+  menu); calculations never needed a server.
 - **Formula library**: a searchable menu of electronics calculations
   (dividers, RC/RL, resonance, filters, op-amps, LED, Zener, transistor
   bias, power, decibels...), each with a worked example, inserted into
@@ -241,6 +244,8 @@ Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris 
   cu unități: `inv`, `det`, `transpose`, `linsolve`.
 - Editare comodă: sugestii de nume, funcții și unități, `\angle` pentru ∠,
   anulare/refacere, secțiuni `##` cu cuprins, comentarii.
+- Funcționează fără internet după prima vizită și se poate instala ca
+  aplicație (opțiunea „Instalare” din meniul browserului).
 - Biblioteca de formule (butonul „Formule”): calcule de electronică gata
   făcute, cu exemple rezolvate, care se caută și se inserează în caiet.
 - Instrumente numerice: `integral`, `derivative`, `maxof`/`argmax`,

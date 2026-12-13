@@ -1099,3 +1099,23 @@ renderDocHead();
 syncRows();
 recalc();
 void openFromHash();
+
+// ---- offline (PWA) ---------------------------------------------------------------------------
+// The service worker (written by the build, see src/pwa.ts) keeps every file
+// of the app, so it opens and calculates without a connection. Only in the
+// built site: in development the files change all the time.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const firstInstall = !navigator.serviceWorker.controller;
+  navigator.serviceWorker
+    .register('./sw.js')
+    .then((reg) => {
+      const worker = reg.installing;
+      if (!firstInstall || !worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated') toast(words().offlineReady);
+      });
+    })
+    .catch(() => {
+      // No offline copy (private window, blocked storage): the page still works online.
+    });
+}
