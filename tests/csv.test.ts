@@ -53,6 +53,13 @@ describe('CSV import', () => {
     expect(t.rows).toBe(2);
   });
 
+  it('skips # comment lines and counts rows as file lines (Tefitzco CSV format)', () => {
+    const t = parseCsv('# Tefitzco Plot export\n# source: x.raw\ntime [s],V(out) [V]\n0,0\n# a note\n0.001,3.16\n');
+    expect(t.rows).toBe(2);
+    expect(t.columns.map((c) => c.name)).toEqual(['time', 'V_out']);
+    expect(() => parseCsv('# c\n# c\nx,y\n1,2\n3')).toThrow('Row 5 has 1 values but the first row has 2.');
+  });
+
   it('accepts exponents and a leading sign', () => {
     expect(col('x\n1e-3\n-2.5E2\n+.5', 'x').values).toEqual([0.001, -250, 0.5]);
   });

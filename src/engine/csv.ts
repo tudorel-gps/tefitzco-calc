@@ -7,6 +7,9 @@
 //
 // Separators: comma, semicolon or tab, whichever the first line uses most.
 // With semicolons or tabs, a decimal comma is accepted ("1,5" = 1.5).
+//
+// Lines starting with # are comments and are skipped (the shared Tefitzco
+// CSV format, docs/CSV-FORMAT.md). Row numbers in messages are file lines.
 
 import { M } from './messages';
 import { math, type Scalar, normalizeUnitText, dimsOf, sameDims, describeKind } from './units';
@@ -111,8 +114,13 @@ function columnName(label: string, index: number): string {
 
 /** Parse CSV text into columns. Throws CsvError with a plain-language message. */
 export function parseCsv(text: string): DataTable {
-  const lines = text.replace(/^﻿/, '').split(/\r\n|\n|\r/).filter((l) => l.trim() !== '');
-  if (!lines.length) throw new CsvError(M().csvNoData);
+  const kept = text
+    .replace(/^﻿/, '')
+    .split(/\r\n|\n|\r/)
+    .map((l, i) => ({ l, line: i + 1 }))
+    .filter(({ l }) => l.trim() !== '' && !l.trimStart().startsWith('#'));
+  if (!kept.length) throw new CsvError(M().csvNoData);
+  const lines = kept.map((k) => k.l);
   const sep = detectSeparator(lines[0]);
   const decimalComma = sep !== ',';
   const table = lines.map((l) => splitRow(l, sep));
@@ -122,9 +130,9 @@ export function parseCsv(text: string): DataTable {
   const hasHeader = table[0].some((c) => c !== '' && parseCell(c, decimalComma) === undefined);
   const headers = hasHeader ? table[0] : table[0].map((_, i) => `col${i + 1}`);
   const body = hasHeader ? table.slice(1) : table;
+  const lineOf = (r: number) => kept[r + (hasHeader ? 1 : 0)].line;
   if (!body.length) throw new CsvError(M().csvHeaderOnly);
   if (body.length > MAX_ROWS) throw new CsvError(M().csvTooManyRows(body.length, MAX_ROWS));
-  const firstRow = hasHeader ? 2 : 1;
 
   const used = new Set<string>();
   const columns: DataColumn[] = headers.map((header, k) => {
@@ -143,11 +151,11 @@ export function parseCsv(text: string): DataTable {
 
   body.forEach((row, r) => {
     if (row.length !== width) {
-      throw new CsvError(M().csvRowWidth(r + firstRow, row.length, width));
+      throw new CsvError(M().csvRowWidth(lineOf(r), row.length, width));
     }
     row.forEach((cell, k) => {
       const col = columns[k];
-      const where = M().csvWhere(r + firstRow, col.name);
+      const where = M().csvWhere(lineOf(r), col.name);
       if (cell === '') throw new CsvError(M().csvEmptyCell(where));
       const v = parseCell(cell, decimalComma);
       if (v === undefined) throw new CsvError(M().csvNotNumber(cell, where));
