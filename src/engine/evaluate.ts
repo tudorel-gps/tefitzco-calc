@@ -647,6 +647,8 @@ function symbol(name: string, w: Walk): Value {
   if (isUnitName(normalizeUnitText(name))) {
     throw new CalcError(M().undefinedUnit(name, prettyUnitText(name)));
   }
+  // 3 + 4i: the imaginary unit is j here (i is usually a current), so say so instead of "define i = 10".
+  if (name === 'i') throw new CalcError(M().imaginaryI());
   const near = closestName(name, [...w.ctx.scope.keys(), ...Object.keys(CONSTANTS), ...(w.ctx.tables?.keys() ?? [])]);
   throw new CalcError(M().undefinedName(name) + (near ? M().didYouMean(near) : ''));
 }

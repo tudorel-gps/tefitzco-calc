@@ -104,6 +104,16 @@ function rank<T extends { label: string }>(items: T[], typed: string): T[] {
   return [...exact, ...loose];
 }
 
+/**
+ * Never offer to rewrite what is already typed in full: the typed name itself
+ * is not offered, and when it is a complete known name (ms, sin, V_in), only
+ * longer names that start with it exactly are offered (ms → no mS, sin → sinh).
+ */
+function keepTyped(items: Completion[], typed: string): Completion[] {
+  const typedInFull = items.some((i) => i.label === typed);
+  return items.filter((i) => i.label !== typed && (!typedInFull || i.label.startsWith(typed)));
+}
+
 export function complete(text: string, caret: number, ctx: CompletionContext): CompletionResult | undefined {
   const before = text.slice(0, caret);
   if (/^\s*#/.test(before) || before.includes('#')) return undefined; // a note or a comment
@@ -131,8 +141,8 @@ export function complete(text: string, caret: number, ctx: CompletionContext): C
   const from = caret - typed.length;
 
   if (unitPlace) {
-    const units = rank(UNITS.map((u): Completion => ({ label: u, insert: u, kind: 'unit' })), typed);
-    const items = units.filter((u) => u.label !== typed).slice(0, MAX_ITEMS);
+    const units = keepTyped(rank(UNITS.map((u): Completion => ({ label: u, insert: u, kind: 'unit' })), typed), typed);
+    const items = units.slice(0, MAX_ITEMS);
     return items.length ? { from, to: caret, items } : undefined;
   }
 
@@ -144,12 +154,32 @@ export function complete(text: string, caret: number, ctx: CompletionContext): C
     ...Object.keys(CONSTANTS).map((c): Completion => ({ label: c, insert: c, kind: 'constant' })),
   ];
   const seen = new Set<string>();
-  const items = rank(names, typed).filter((i) => i.label !== typed && (seen.has(i.label) ? false : seen.add(i.label)));
+  const items = keepTyped(rank(names, typed), typed).filter((i) => (seen.has(i.label) ? false : seen.add(i.label)));
   return items.length ? { from, to: caret, items: items.slice(0, MAX_ITEMS) } : undefined;
 }
 
 /** Apply a choice: the new line text and where the caret goes. */
 export function applyCompletion(text: string, r: CompletionResult, item: Completion): { text: string; caret: number } {
-  const next = text.slice(0, r.from) + item.insert + text.slice(r.to);
-  return { text: next, caret: r.from + item.insert.length };
+  // sq|(x) + sqrt( → sqrt(x), not sqrt((x).
+  const insert = item.insert.endsWith('(') && text[r.to] === '(' ? item.insert.slice(0, -1) : item.insert;
+  const next = text.slice(0, r.from) + insert + text.slice(r.to);
+  return { text: next, caret: r.from + insert.length };
+}
+
+export type CompletionKeyAction = { kind: 'move'; active: number } | { kind: 'accept'; index: number } | { kind: 'close' } | { kind: 'pass' };
+
+/**
+ * What a key does while the list is open. `active` is -1 until the user moves
+ * into the list with the arrow keys. Enter accepts only a suggestion chosen
+ * that way; otherwise it closes the list and does its normal job (new line).
+ * Tab accepts the chosen suggestion, or the first one.
+ */
+export function completionKeyAction(key: string, active: number, count: number, modifiers = false): CompletionKeyAction {
+  if (modifiers) return { kind: 'pass' };
+  if (key === 'ArrowDown') return { kind: 'move', active: (active + 1) % count };
+  if (key === 'ArrowUp') return { kind: 'move', active: active <= 0 ? count - 1 : active - 1 };
+  if (key === 'Tab') return { kind: 'accept', index: Math.max(active, 0) };
+  if (key === 'Enter') return active >= 0 ? { kind: 'accept', index: active } : { kind: 'close' };
+  if (key === 'Escape') return { kind: 'close' };
+  return { kind: 'pass' };
 }

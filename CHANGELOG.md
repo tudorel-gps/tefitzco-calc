@@ -6,6 +6,15 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `3 + 4i` with no `i` defined now says to use j for the imaginary unit,
+  instead of suggesting i = 10.
+- Autocomplete: Enter makes a new line unless a suggestion was chosen
+  with the arrow keys (Tab still accepts); complete names and units are
+  never rewritten (`1 ms` is no longer offered `mS`); no double bracket
+  when completing a function before `(`.
+
 ### Added
 
 - Works offline and can be installed as an app (manifest, icons, and a

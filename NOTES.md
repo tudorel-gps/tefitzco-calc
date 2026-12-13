@@ -400,7 +400,17 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   arguments for the formula functions), constants; units right after a
   number or a bracket, or after `to`, from the first letter; `\name` for
   symbols (∠ ± ° Ω µ and Greek letters). Names need two letters before the
-  list opens. Tab or Enter accepts, ↑/↓ move, Esc closes. The input has
+  list opens. Nothing in the list is chosen until ↑/↓ move into it:
+  Enter accepts only a suggestion chosen that way, otherwise it closes the
+  list and makes a new line as always (so finishing a line with Enter
+  never changes it). Tab accepts the chosen one, or the first. Esc
+  closes. A name that is already complete is never rewritten: it is not
+  offered again, and when it is a known name only longer names that start
+  with it exactly are offered (`ms` does not offer `mS`, `sin` offers
+  `sinh`). Accepting a function before an existing `(` does not add a
+  second one. The key decision is `completionKeyAction` in
+  `src/complete.ts`, tested on its own; the page wiring in main.ts was
+  checked by hand. The input has
   `aria-autocomplete`, `aria-controls` and `aria-activedescendant`.
 - **Undo/redo** (`src/history.ts`): snapshots of lines, steps flags and
   data before each change. Typing on one line is merged into one step
@@ -410,6 +420,10 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   Ctrl+Y and Ctrl+Shift+Z are taken over from the browser in the lines, so
   the native per-field undo never disagrees with the notebook. History is
   not saved: it starts empty when the page loads.
+- **`i` for the imaginary unit**: `3 + 4i` with no `i` defined says to
+  use j (the electronics convention) instead of "define i = 10". `i` is
+  not taken as √−1, because in circuits it is usually a current; a user
+  who defines `i` gets their variable, as before.
 - **Did you mean**: an undefined name or function gets the closest known
   one when it differs only in capitals/underscores, or by one edit (two
   for names of 6+ letters); never for one- or two-letter names, where a

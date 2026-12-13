@@ -1,7 +1,7 @@
 // Notebook comfort: autocomplete, undo history, "did you mean", headings and
 // comments.
 import { describe, it, expect } from 'vitest';
-import { complete, applyCompletion, type CompletionContext } from '../src/complete';
+import { complete, applyCompletion, completionKeyAction, type CompletionContext } from '../src/complete';
 import { History, type Snapshot } from '../src/history';
 import { closestName, editDistance } from '../src/engine/suggest';
 import { evaluateNotebook } from '../src/engine';
@@ -151,5 +151,91 @@ describe('headings and comments', () => {
     const doc = { title: '', author: '', date: '', settings: { sigFigs: 4, notation: 'auto' as const }, lines, steps: [false, false], data: [null, null] };
     const md = toMarkdown(doc, run(lines), { plotSvg: () => '', words: { error: 'Error', line: 'line', plotOf: 'Plot of' }, formatDate: (d) => d });
     expect(md).toBe('## Supply\n\n$$\nV = 5\\,\\mathrm{V}\n$$\n*USB*\n');
+  });
+});
+
+describe('autocomplete keys: Enter is a new line unless a suggestion was chosen', () => {
+  it('Enter with nothing chosen closes the list and is passed on (new line)', () => {
+    expect(completionKeyAction('Enter', -1, 3)).toEqual({ kind: 'close' });
+  });
+
+  it('↓ chooses the first, then Enter accepts it; ↑ from nothing goes to the last', () => {
+    expect(completionKeyAction('ArrowDown', -1, 3)).toEqual({ kind: 'move', active: 0 });
+    expect(completionKeyAction('Enter', 0, 3)).toEqual({ kind: 'accept', index: 0 });
+    expect(completionKeyAction('ArrowUp', -1, 3)).toEqual({ kind: 'move', active: 2 });
+    expect(completionKeyAction('ArrowDown', 2, 3)).toEqual({ kind: 'move', active: 0 });
+  });
+
+  it('Tab accepts the chosen suggestion, or the first one', () => {
+    expect(completionKeyAction('Tab', -1, 3)).toEqual({ kind: 'accept', index: 0 });
+    expect(completionKeyAction('Tab', 2, 3)).toEqual({ kind: 'accept', index: 2 });
+  });
+
+  it('Esc closes; other keys and keys with Ctrl/Shift/Alt pass through', () => {
+    expect(completionKeyAction('Escape', 1, 3)).toEqual({ kind: 'close' });
+    expect(completionKeyAction('a', 1, 3)).toEqual({ kind: 'pass' });
+    expect(completionKeyAction('Enter', 1, 3, true)).toEqual({ kind: 'pass' });
+    expect(completionKeyAction('Tab', -1, 3, true)).toEqual({ kind: 'pass' }); // Shift+Tab moves focus as usual
+  });
+});
+
+describe('autocomplete never rewrites what is typed in full', () => {
+  it('a complete unit is not changed to another case: 1 ms offers no mS, 2 mA offers nothing', () => {
+    expect(labels('t = 1 ms')).toEqual([]);
+    expect(labels('I = 2 mA')).toEqual([]);
+    expect(labels('C = 1 F')).not.toContain('f');
+  });
+
+  it('a complete unit offers only longer units that start with it exactly: 10 m → mV, mA, ...', () => {
+    const units = labels('x = 10 m');
+    expect(units.length).toBeGreaterThan(0);
+    for (const u of units) expect(u.startsWith('m')).toBe(true);
+  });
+
+  it('a complete function name offers only longer names: sin → sinh, never sin again', () => {
+    const fns = labels('y = sin');
+    expect(fns).not.toContain('sin');
+    for (const f of fns) expect(f.startsWith('sin')).toBe(true);
+  });
+
+  it('a complete variable is not changed to a look-alike: R_1 typed, r_1 is not offered', () => {
+    const c: CompletionContext = { variables: ['R_1', 'r_1x'], functions: [] };
+    expect(labels('x = R_1', undefined, c)).toEqual([]);
+  });
+
+  it('accepting a function before an existing bracket adds no second bracket: sq|(x) → sqrt(x)', () => {
+    const r = complete('y = sq(x)', 6, ctx)!;
+    const sqrt = r.items.find((i) => i.label === 'sqrt')!;
+    expect(applyCompletion('y = sq(x)', r, sqrt)).toEqual({ text: 'y = sqrt(x)', caret: 8 });
+  });
+});
+
+describe('i for the imaginary unit', () => {
+  const hint = 'Use j for the imaginary unit (electronics convention), as in 3 + 4j. i is left free for currents: to use it as a variable, define it on a line above, like i = 2 mA.';
+
+  it('3 + 4i, 4i, (3 + 4i) Ω and a bare i point to j instead of suggesting i = 10', () => {
+    for (const line of ['3 + 4i', '4i', '(3 + 4i) Ω', 'Z = 2 + 5i', 'i']) {
+      const r = last([line]);
+      expect(r.error).toBe(hint);
+      expect(r.error).not.toMatch(/i = 10/);
+    }
+  });
+
+  it('the same hint in Romanian', () => {
+    expect(evaluateNotebook(['3 + 4i'], undefined, [], 'ro')[0].error).toBe(
+      'Folosiți j pentru unitatea imaginară (convenția din electronică), ca în 3 + 4j. i rămâne liber pentru curenți: ca să-l folosiți ca variabilă, definiți-l pe o linie de mai sus, de exemplu i = 2 mA.',
+    );
+  });
+
+  it('with j it works: 3 + 4j has |z| = 5 (3-4-5 triangle)', () => {
+    expect(last(['abs(3 + 4j)']).display).toBe('5');
+  });
+
+  it('an i the user defined is still a variable: i = 2 mA, i * 3 = 6 mA', () => {
+    expect(last(['i = 2 mA', 'i * 3']).display).toBe('6 mA');
+  });
+
+  it('an i defined further down still gets the "defined below" message', () => {
+    expect(run(['i * 3', 'i = 2 mA'])[0].error).toMatch(/further down/);
   });
 });

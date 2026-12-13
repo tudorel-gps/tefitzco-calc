@@ -116,6 +116,8 @@ const en = {
     `${name}() is defined further down (line ${line}). Move that line above this one.`,
   noFunction: (name: string) => `There is no function called ${name}().`,
   didYouMean: (name: string) => ` Did you mean ${name}?`,
+  imaginaryI: () =>
+    'Use j for the imaginary unit (electronics convention), as in 3 + 4j. i is left free for currents: to use it as a variable, define it on a line above, like i = 2 mA.',
   builtinName: (name: string, what: 'function' | 'parameter' | 'variable' | 'table') =>
     `"${name}" is a built-in name. Pick another ${what} name.`,
   noDoubleUnderscore: 'Names cannot start with "__".',
@@ -374,6 +376,8 @@ const ro: Messages = {
   fnDefinedBelow: (name, line) => `${name}() este definită mai jos (linia ${line}). Mutați linia aceea deasupra acesteia.`,
   noFunction: (name) => `Nu există nicio funcție numită ${name}().`,
   didYouMean: (name) => ` Ați vrut să scrieți ${name}?`,
+  imaginaryI: () =>
+    'Folosiți j pentru unitatea imaginară (convenția din electronică), ca în 3 + 4j. i rămâne liber pentru curenți: ca să-l folosiți ca variabilă, definiți-l pe o linie de mai sus, de exemplu i = 2 mA.',
   builtinName: (name, what) => `„${name}” este un nume predefinit. Alegeți alt nume de ${RO_NAME_KIND[what]}.`,
   noDoubleUnderscore: 'Numele nu pot începe cu „__”.',
   nothingAfterFunction: (name) => `Nu există nimic după „=”. Scrieți o formulă, de exemplu ${name}(x) = x^2.`,

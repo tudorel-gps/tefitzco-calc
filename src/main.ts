@@ -10,7 +10,7 @@ import { DocError, emptyDoc, fileName, fromHash, fromJson, hasNotebook, parse, s
 import { toMarkdown } from './markdown';
 import { REPO_URL } from './site';
 import { searchLibrary, entryLines, entryText, LIBRARY, type LibraryEntry } from './library';
-import { complete, applyCompletion, type CompletionResult } from './complete';
+import { complete, applyCompletion, completionKeyAction, type CompletionResult } from './complete';
 import { History, type Snapshot } from './history';
 
 // ---- preferences and the saved notebook -------------------------------------------
@@ -751,7 +751,7 @@ function updateCompletion(row: Row): void {
   if (row.input.selectionEnd !== caret) return hideCompletion();
   const result = complete(row.input.value, caret, namesAbove(i));
   if (!result) return hideCompletion();
-  ac = { row, result, active: 0 };
+  ac = { row, result, active: -1 }; // nothing chosen until the arrow keys move into the list
   renderCompletion();
 }
 
@@ -781,7 +781,8 @@ function renderCompletion(): void {
   acEl.hidden = false;
   row.input.setAttribute('aria-controls', acEl.id);
   row.input.setAttribute('aria-expanded', 'true');
-  row.input.setAttribute('aria-activedescendant', `ac-${active}`);
+  if (active >= 0) row.input.setAttribute('aria-activedescendant', `ac-${active}`);
+  else row.input.removeAttribute('aria-activedescendant');
 }
 
 function acceptCompletion(k: number): void {
@@ -800,24 +801,29 @@ function acceptCompletion(k: number): void {
 /** Keys while the list is open. Returns true when the key was used. */
 function completionKey(e: KeyboardEvent, row: Row): boolean {
   if (!ac || ac.row !== row) return false;
-  const n = ac.result.items.length;
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault();
-    ac.active = (ac.active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
-    renderCompletion();
-    return true;
+  const action = completionKeyAction(e.key, ac.active, ac.result.items.length, e.altKey || e.ctrlKey || e.metaKey || e.shiftKey);
+  switch (action.kind) {
+    case 'move':
+      e.preventDefault();
+      ac.active = action.active;
+      renderCompletion();
+      return true;
+    case 'accept':
+      e.preventDefault();
+      acceptCompletion(action.index);
+      return true;
+    case 'close':
+      hideCompletion();
+      // Esc only closes the list; Enter then makes the new line as usual.
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        return true;
+      }
+      return false;
+    default:
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') hideCompletion();
+      return false;
   }
-  if (e.key === 'Enter' || e.key === 'Tab') {
-    e.preventDefault();
-    acceptCompletion(ac.active);
-    return true;
-  }
-  if (e.key === 'Escape') {
-    e.preventDefault();
-    hideCompletion();
-    return true;
-  }
-  return false;
 }
 
 window.addEventListener('resize', hideCompletion);
