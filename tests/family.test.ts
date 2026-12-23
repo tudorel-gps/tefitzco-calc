@@ -7,6 +7,7 @@ import { WORDS } from '../src/i18n';
 
 describe('the Tefitzco family', () => {
   it('links the other tools of the chain and marks this one', () => {
+    expect(/id="filters-link" href="([^"]+)"/.exec(html)?.[1]).toBe('https://filters.tefitzco.com');
     expect(/id="plot-link" href="([^"]+)"/.exec(html)?.[1]).toBe('https://plot.tefitzco.com');
     expect(/id="lab-link" href="([^"]+)"/.exec(html)?.[1]).toBe('https://lab.tefitzco.com');
     expect(html).toMatch(/<li aria-current="page"><strong data-i18n="chainCalc">/);
