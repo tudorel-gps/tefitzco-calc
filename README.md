@@ -39,7 +39,7 @@ The Tefitzco tools form a chain. Each does one job and passes its data to the ne
 filters → plot → lab → calc
 ```
 
-- Filters: design a filter (a separate project, made by someone else).
+- [Filter Studio](https://filters.tefitzco.com): design a filter: component values and the frequency response.
 - [Tefitzco Plot](https://plot.tefitzco.com): present LTspice simulation results as report-ready plots.
 - [Lab data plotter](https://lab.tefitzco.com): analyse measurements: fits with uncertainties, plots, a millimetre graph-paper guide.
 - **Tefitzco Calc**: calculate: formulas, units, complex numbers, uncertainties; plots only of functions and small tables. ← this tool
@@ -167,7 +167,6 @@ Planned, not promised; details under "What is next" in [NOTES.md](NOTES.md):
 - smaller download (a slimmer math.js build, fonts on demand);
 - errors that point at the exact part of a line;
 - user-defined units (`unit kip = 1000 lbf`);
-- matrices, complex numbers (AC circuits), systems of equations;
 - log axes (Bode plots), error bars, weighted and polynomial fits;
 - the remaining English engine output translated to Romanian.
 
@@ -175,8 +174,7 @@ Planned, not promised; details under "What is next" in [NOTES.md](NOTES.md):
 
 - It is a calculator, not a computer algebra system: the solver is
   numerical and finds one root; there is no symbolic simplification.
-- No matrices or complex numbers yet, linear plot axes only, straight-line
-  fits only.
+- Linear plot axes only, straight-line fits only.
 - Keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) are
   English in both languages. Some plot labels and summaries are still
   English in the Romanian interface.
