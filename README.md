@@ -5,7 +5,9 @@
 [![CI](https://github.com/tudorel-gps/tefitzco-calc/actions/workflows/ci.yml/badge.svg)](https://github.com/tudorel-gps/tefitzco-calc/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Live: **https://calc.tefitzco.com**
+Live version: **https://calc.tefitzco.com**
+
+Part of the [Tefitzco tools](https://github.com/tudorel-gps/tefitzco-hub).
 
 <!-- Screenshots: add the files to docs/screenshots/ and remove this comment.
 ![A notebook with typeset results and a plot](docs/screenshots/notebook-light.png)
