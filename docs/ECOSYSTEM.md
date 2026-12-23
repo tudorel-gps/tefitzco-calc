@@ -32,8 +32,8 @@ LTspice `.raw` files; Lab points to Plot for `.raw` files.
 
 | Subdomain | Tool | Purpose | Status |
 |---|---|---|---|
-| filters.tefitzco.com (planned) | **Filter Studio** | Design RC, RL, RLC and Sallen-Key filters with E-series values, a Bode plot and a CSV export that Lab and Calc read. | Audited in December 2026 (tables, IEC 60063, LTspice), 65 tests; not deployed, repository `tefitzco-filters` not on GitHub yet. See [ROADMAP.md](ROADMAP.md) |
-| plot.tefitzco.com | **Tefitzco Plot** | Present LTspice simulation results (.raw files) as report-ready plots: stacked plots, Bode, X-Y, `.step` runs, cursors, measurements, exports (SVG, PNG, SVG for PDF, CSV). | Live at plot.tefitzco.com: 147 tests, checked in a browser with real LTspice files; works offline after the first visit (PWA); open source ([repository](https://github.com/tudorel-gps/tefitzco-plot)) |
+| filters.tefitzco.com | **Filter Studio** | Design RC, RL, RLC and Sallen-Key filters with E-series values, a Bode plot and a CSV export that Lab and Calc read. | Audited in December 2026 (tables, IEC 60063, LTspice), 65 tests. Live at filters.tefitzco.com |
+| plot.tefitzco.com | **Tefitzco Plot** | Present LTspice simulation results (.raw files) as report-ready plots: stacked plots, Bode, X-Y, `.step` runs, cursors, measurements, exports (SVG, PNG, SVG for PDF, CSV). | Live at plot.tefitzco.com: 147 tests, checked in a browser with real LTspice files; works offline after the first visit (PWA) |
 | lab.tefitzco.com | **Lab data plotter** | Analyse measurements: least-squares fits with uncertainties (weighted or not), clean plots, a printable millimetre graph-paper guide with the points in mm; opens CSV files from Plot. | Live at lab.tefitzco.com: 76 tests, checked in a browser; open source ([repository](https://github.com/tudorel-gps/lab-data-plotter)). English only, light theme only |
 | calc.tefitzco.com | **Tefitzco Calc** | Calculate: an engineering notebook with units, complex numbers and uncertainties, typeset results, steps, plots of functions and small tables, reports; imports CSV as a data table. | Live at calc.tefitzco.com; open source ([repository](https://github.com/tudorel-gps/tefitzco-calc)) |
 | math.tefitzco.com | Everyday maths | Small calculators and explanations for everyday maths (percentages, proportions, conversions). | Planned |
@@ -41,7 +41,7 @@ LTspice `.raw` files; Lab points to Plot for `.raw` files.
 | tools.tefitzco.com | Tool directory | One page that lists the tools and links to them. | Planned |
 
 New tools start from the
-[tool-template](https://github.com/tudorel-gps/tool-template) repository, so
+`tool-template` repository (private), so
 they share the same setup, look, footer and community files.
 
 ## Shared principles

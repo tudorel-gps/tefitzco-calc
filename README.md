@@ -7,7 +7,7 @@
 
 Live version: **https://calc.tefitzco.com**
 
-Part of the [Tefitzco tools](https://github.com/tudorel-gps/tefitzco-hub).
+Part of the [Tefitzco tools](https://tefitzco.com).
 
 <!-- Screenshots: add the files to docs/screenshots/ and remove this comment.
 ![A notebook with typeset results and a plot](docs/screenshots/notebook-light.png)
