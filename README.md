@@ -98,7 +98,9 @@ straight line. Data comes in as CSV (**Import CSV…**), in the shared format.
   beam deflection, unit conversions, each checked against hand calculations.
 - **English and Romanian** interface and error messages, light and dark
   themes, keyboard shortcuts, screen-reader labels.
-- **Private by design**: no accounts, no cookies, no tracking, no server.
+- **Private by design**: no accounts, no cookies, no server. Visits are
+  counted with cookie-free Cloudflare Web Analytics (see
+  https://tefitzco.com/privacy/).
 
 ## Quick start
 
@@ -269,7 +271,8 @@ Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris 
   făcute, cu exemple rezolvate, care se caută și se inserează în caiet.
 - Instrumente numerice: `integral`, `derivative`, `maxof`/`argmax`,
   `sumof`, `interp`, `trapz`, `std`, `median`.
-- Fără cont, fără cookie-uri, fără urmărire: caietele rămân în browserul
+- Fără cont și fără cookie-uri (vizitele sunt numărate cu Cloudflare Web
+  Analytics, fără cookie-uri): caietele rămân în browserul
   dumneavoastră și în fișierele pe care le salvați.
 - Pornire locală: `npm install`, apoi `npm run dev`.
 - Contribuții (inclusiv corecturi la traducere): vedeți

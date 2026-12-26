@@ -1,7 +1,8 @@
 # Tefitzco Calc: development notes
 
 A free, open-source (MIT) engineering calculation notebook with units, for
-students. Static site, no backend, no accounts, no tracking. Hosted on
+students. Static site, no backend, no accounts, no cookies; visits are counted only
+by Cloudflare Web Analytics, injected at the edge. Hosted on
 Cloudflare Pages at https://calc.tefitzco.com.
 
 ## Status

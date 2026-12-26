@@ -51,8 +51,10 @@ Every Tefitzco tool follows these rules:
 - **Free and open source**: MIT license, source code public on GitHub, no
   paid tier.
 - **No accounts**: nothing to sign up for.
-- **No tracking**: no analytics, no cookies, no advertising, no external
-  requests to CDNs, font services or APIs.
+- **No cookies, no advertising**: no external requests to CDNs, font
+  services or APIs. Visits are counted only with cookie-free analytics:
+  Cloudflare Web Analytics on every tefitzco.com site, and Tefitzco's own
+  tefitzco-track on every tool except Calc.
 - **Your data stays in your browser**: work is kept on the device
   (browser storage, files you save, links you share yourself), never sent to
   a server.
