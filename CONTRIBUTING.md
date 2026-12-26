@@ -42,6 +42,8 @@ pull request.
   the download of every visitor and in the license notices. Discuss it in an
   issue first.
 - No tracking, analytics, cookies, external fonts, CDNs or network calls.
+  (Cloudflare Web Analytics is injected by Cloudflare for the whole zone;
+  do not add anything else.)
   The site must work offline once loaded.
 
 ### Rules for the maths

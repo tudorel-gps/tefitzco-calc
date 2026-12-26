@@ -13,4 +13,4 @@
 - [ ] Every new or changed text has English **and** Romanian strings (`src/i18n.ts`, `src/engine/messages.ts`, `src/examples.ts`)
 - [ ] NOTES.md updated (status, decisions or known issues), if behaviour changed
 - [ ] CHANGELOG.md has a line under "Unreleased"
-- [ ] No tracking, cookies, external requests or new runtime dependencies (or explained below)
+- [ ] No new tracking, cookies, external requests or new runtime dependencies (or explained below)
