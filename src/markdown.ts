@@ -8,7 +8,7 @@ import type { NotebookDoc } from './doc';
 export interface MarkdownOptions {
   /** Turn a plot into an SVG document (light theme). */
   plotSvg: (plot: PlotResult) => string;
-  /** Words in the chosen language. */
+  /** Words of the interface. */
   words: { error: string; line: string; plotOf: string };
   /** Date as shown in the report ("12 December 2026"). */
   formatDate: (iso: string) => string;

@@ -208,17 +208,3 @@ describe('slew rates and other "per second" quantities', () => {
     expect(last(['2 A / 1 ms']).display).toBe('2 kA/s');
   });
 });
-
-describe('Romanian messages for the numerical tools', () => {
-  const ro = (lines: string[]) => evaluateNotebook(lines, undefined, [], 'ro').at(-1)!;
-
-  it('outside an interpolation table', () => {
-    expect(ro(['interp([1, 2] V, [1, 2] mA, 3 V)']).error).toBe(
-      'interp(): 3 V este în afara tabelului (de la 1 V la 2 V); valorile din afara lui nu sunt ghicite.',
-    );
-  });
-
-  it('a missing variable name', () => {
-    expect(ro(['integral(x, 2, 0, 1)']).error).toMatch(/are nevoie de numele variabilei/);
-  });
-});

@@ -28,7 +28,7 @@ It does not write CSV.
 src/engine/        the calculation engine, pure, no DOM: parsing and
                    evaluation (evaluate.ts, notebook.ts), units, complex,
                    matrix, solve, fit, uncertain, csv (the CSV reader),
-                   format and tex (display), messages (EN/RO errors)
+                   format and tex (display), messages (errors)
 src/main.ts        the page; other src/*.ts: editor, history, library,
                    examples, plot view (plotsvg.ts, plotview.ts), pwa, i18n
 tests/             Vitest; tests/fixtures/ holds CSV files written by the
@@ -65,7 +65,6 @@ Node 20.19+ or 22.12+ (CI uses 22).
 
 - Firefox, Safari, iOS, Android; the install prompt; macOS shortcuts.
 - The CSP on Cloudflare itself was not re-checked in this pass.
-- Romanian texts not proofread by a native speaker.
 - See "Known issues" in NOTES.md for the full list.
 
 ## Rules specific to this repository
@@ -93,10 +92,9 @@ Node 20.19+ or 22.12+ (CI uses 22).
   text, UI or symbols from other products. A new runtime dependency needs a
   reason and must end up in `public/THIRD_PARTY_LICENSES.txt`
   (`npm run licenses`, which the build also runs).
-- **Two languages.** Every visible text exists in English and Romanian.
-  Romanian uses the formal address ("Alegeți", "Vedeți și", not "Alege",
-  "Vezi și"). Data files (CSV, exports) are language-neutral.
-- **Same look.** Header with language and theme switches, the shared
+- **English only.** Every visible text is in English. There is no language
+  menu and no translation.
+- **Same look.** Header with a theme switch, the shared
   palette, light and dark themes, and the same footer: "Made by Tefitzco ·
   contact@tefitzco.com · Source code on GitHub · MIT license · Third-party
   licenses" plus one privacy sentence. A "See also" section links only to

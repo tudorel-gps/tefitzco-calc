@@ -1,7 +1,7 @@
 {
   "name": "Tefitzco Calc",
   "short_name": "Tefitzco Calc",
-  "description": "Engineering calculation notebook with units. Caiet de calcule inginerești cu unități.",
+  "description": "Engineering calculation notebook with units.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

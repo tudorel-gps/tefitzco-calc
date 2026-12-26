@@ -52,7 +52,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
     line i. Each result carries plain text (`display`), LaTeX (`tex`), the
     LaTeX with values substituted (`texSteps`), table data, and plot data.
   - `messages.ts`: every message the engine shows (errors, names of kinds
-    of quantity), in English and Romanian.
+    of quantity).
   - `literals.ts`: finds quantity literals (`4.7 kΩ`, `9.81 m/s^2`, `30°`,
     and `[1, 2] kΩ` for vectors).
   - `evaluate.ts`: walks the parse tree, checks dimensions, runs built-in and
@@ -81,7 +81,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
   Settings: significant figures, notation and theme. The notebook is
   autosaved in `localStorage` on this device only. Stage 4 adds the File
   menu (new, open, save, share link, print, Markdown, import CSV), an
-  examples menu, title/author/date fields, the language switch and a
+  examples menu, title/author/date fields and a
   keyboard shortcuts dialog. A plot line shows its plot under
   the line with a cursor readout (pointer, or focus and ←/→) and Export
   SVG/PNG buttons. A `name = csv` line has a CSV box under it (paste, or
@@ -93,12 +93,10 @@ Cloudflare Pages at https://calc.tefitzco.com.
     lines, Steps flags, CSV text), the `.tcalc.json` file format with
     validation and repair, file names, and share links (`#nb=...`).
     Errors are `DocError` codes so the UI can translate them.
-  - `src/examples.ts`: the example notebooks, notes in both languages,
-    formulas identical in both.
+  - `src/examples.ts`: the example notebooks, notes and formulas.
   - `src/markdown.ts`: notebook to Markdown (math as `$$...$$`, tables as
     Markdown tables, plots as embedded SVG images).
-  - `src/i18n.ts`: all UI text in English and Romanian, placeholder
-    filling, and the starting language.
+  - `src/i18n.ts`: all UI text and placeholder filling.
   - `src/plotview.ts`: the plot under a line (drawing, cursor readout,
     exports), split out of `main.ts`.
   - `scripts/licenses.mjs`: writes `public/LICENSE.txt` and
@@ -122,8 +120,7 @@ Cloudflare Pages at https://calc.tefitzco.com.
   data, fits, errors) and the SVG output. Stage 4 (now 387 cases): the file
   format (round trip, validation, repairs, newer versions, damaged links,
   compressed and plain share links), every example notebook checked against
-  hand-worked values in both languages, Markdown export, and the UI words
-  (Romanian has every English key with the same placeholders).
+  hand-worked values, Markdown export, and the UI words.
 
 ### How to run
 
@@ -444,13 +441,11 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
 
 - `src/library.ts`: 19 entries in 8 categories (basics, RC/RL, AC and
   resonance, filters, op-amps, diodes and transistors, power, other), each
-  a short notebook piece with a worked example. Notes are EN/RO, formulas
-  identical. Every value shown is checked by hand in
-  `tests/library.test.ts`, and every entry must run without an error in
-  both languages.
+  a short notebook piece with a worked example. Every value shown is checked by hand in
+  `tests/library.test.ts`, and every entry must run without an error.
 - The "Formulas" button opens a dialog with a search box. The search folds
-  case and diacritics, needs every word to match, looks in both
-  languages, the summary, keywords and the formulas themselves (V_BE finds
+  case and diacritics, needs every word to match, looks in
+  the title, the summary, keywords and the formulas themselves (V_BE finds
   the transistor entry), and ranks title matches first. Enter inserts the
   first result.
 - An entry is inserted after the line last edited (or at the end), after
@@ -626,7 +621,7 @@ left − right = 0:
   At most 5000 lines.
 - **Autosave**: the same JSON in `localStorage` after every change, inside
   try/catch; if the browser refuses (private mode, quota), one message says
-  so and the page keeps working. Language and theme are saved separately,
+  so and the page keeps working. The theme is saved separately,
   so opening a notebook does not change them. Notebooks saved by Stage 1–3
   are still read.
 - **Share links**: the whole notebook goes in the URL fragment (`#nb=`),
@@ -654,22 +649,12 @@ left − right = 0:
   Pandoc render. Plots are embedded as SVG data URIs so the file stands
   alone.
 
-### Language, theme, keyboard, accessibility (Stage 4)
+### Texts, theme, keyboard, accessibility (Stage 4)
 
-- The UI language starts from the browser's language list (the first of
-  English or Romanian found), can be switched, and is remembered. All UI
-  text is in `i18n.ts`; the HTML marks translatable text with `data-i18n*`
-  attributes. Examples open in the current language.
-- Calculation errors are translated too: the engine's messages live in
-  `src/engine/messages.ts` as two sets of functions (English, Romanian)
-  with the same keys, and `evaluateNotebook(lines, settings, data, lang)`
-  picks one for that run and switches back to English afterwards, so the
-  engine stays pure and every other caller (and every older test) gets
-  English. Romanian messages use the formal address of the rest of the
-  Romanian UI ("Definiți-l…"), Romanian quotation marks („…”), indefinite
-  articles for kinds of quantity ("o tensiune", "un curent") and Romanian
-  counting ("20 de valori"). Typed keywords stay English in the messages
-  (`solve ... for x near 1 V`), because that is what the person types.
+- All UI text is in `i18n.ts`; the HTML marks it with `data-i18n*`
+  attributes. Calculation errors are in `src/engine/messages.ts`. Both are in
+  English only: the Romanian texts and the language menu were removed on
+  2026-12-26.
 - Theme: same as system (default), light or dark, through
   `html[data-theme]`; plots follow it on screen and are always light in
   exports and print.
@@ -683,7 +668,7 @@ left − right = 0:
   edited is announced once through one polite live region (not an alert on
   every keystroke); line numbers are hidden from screen readers; KaTeX
   outputs MathML for screen readers; visible focus outlines; muted text
-  darkened to meet 4.5:1 contrast; `html lang` follows the UI language.
+  darkened to meet 4.5:1 contrast.
 
 ### Tooling and community (open-source foundations)
 
@@ -777,20 +762,10 @@ left − right = 0:
 
 - **Offline app**: tested only in Chromium (headless Edge), not on
   Firefox, Safari, iOS or Android, and the install prompt itself was not
-  clicked through. The manifest's name and description are one text for
-  both languages (a manifest cannot switch with the page's language). The
-  first visit must be online; a notebook kept only in this browser's
+  clicked through. The first visit must be online; a notebook kept only in this browser's
   storage is lost if the browser clears site data.
-- **Some engine output is still English in the Romanian UI**: plot axis
-  labels that name a kind of quantity ("voltage [V]"), fit notes on plots,
-  the typeset words "(solved numerically)" and "data table, n rows", and
-  the plain-text summaries used for hover titles. Error messages are
-  translated. Keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`,
-  `with fit`) are English by design.
-- **The Romanian text** (UI, example notes, error messages) was written by
-  me and has not been proofread by a native speaker yet.
-- Romanian users must type a decimal point (`4.7`) in calculations; a
-  decimal comma is only accepted in CSV data.
+- Calculations need a decimal point (`4.7`); a decimal comma is only
+  accepted in CSV data.
 - Markdown export: GitHub does not show `data:` images, so plots are missing
   there (they show in Obsidian, Typora, VS Code and Pandoc). Math renders on
   GitHub.
@@ -831,9 +806,6 @@ left − right = 0:
   the units being combined; expanding a user function's body.
 - **Editor**: drag to reorder, undo/redo across lines, rich text notes,
   autocomplete for names and units.
-- **Languages**: translate the remaining English engine output (axis
-  labels, fit notes, "solved numerically"); let Romanian users type
-  decimal commas.
 - **More maths**: matrices, systems of equations, all roots of a
   polynomial.
 - **Complex numbers, next**: a `||` operator for parallel; an easier way

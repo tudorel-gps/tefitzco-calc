@@ -11,7 +11,7 @@ Part of the [Tefitzco tools](https://tefitzco.com).
 
 <!-- Screenshots: add the files to docs/screenshots/ and remove this comment.
 ![A notebook with typeset results and a plot](docs/screenshots/notebook-light.png)
-![The same notebook in dark mode, in Romanian](docs/screenshots/notebook-dark-ro.png)
+![The same notebook in dark mode](docs/screenshots/notebook-dark.png)
 ![A printed report saved as PDF](docs/screenshots/report-pdf.png)
 -->
 
@@ -96,8 +96,7 @@ straight line. Data comes in as CSV (**Import CSV…**), in the shared format.
   phasors, measurement uncertainty, mesh and nodal analysis, integrals,
   derivatives and extremes, resistor power rating,
   beam deflection, unit conversions, each checked against hand calculations.
-- **English and Romanian** interface and error messages, light and dark
-  themes, keyboard shortcuts, screen-reader labels.
+- Light and dark themes, keyboard shortcuts, screen-reader labels.
 - **Private by design**: no accounts, no cookies, no server. Visits are
   counted with cookie-free Cloudflare Web Analytics (see
   https://tefitzco.com/privacy/).
@@ -142,11 +141,11 @@ src/
   engine/        the calculation engine: pure TypeScript, no DOM
     notebook.ts    evaluates a notebook line by line
     evaluate.ts    expressions, unit checks, built-in functions
-    messages.ts    every error message, in English and Romanian
+    messages.ts    every error message
     plot.ts        plot lines to numbers (no drawing)
     ...            units, formatting, LaTeX, solver, CSV, fit
   main.ts        the page: rows, menus, files, sharing, printing
-  i18n.ts        interface text in English and Romanian
+  i18n.ts        interface text
   doc.ts         the notebook file format and share links
   examples.ts    the example notebooks
   plotsvg.ts     plots drawn as SVG (also used for export)
@@ -169,17 +168,13 @@ Planned, not promised; details under "What is next" in [NOTES.md](NOTES.md):
 - smaller download (a slimmer math.js build, fonts on demand);
 - errors that point at the exact part of a line;
 - user-defined units (`unit kip = 1000 lbf`);
-- log axes (Bode plots), error bars, weighted and polynomial fits;
-- the remaining English engine output translated to Romanian.
+- log axes (Bode plots), error bars, weighted and polynomial fits.
 
 ## Known limitations
 
 - It is a calculator, not a computer algebra system: the solver is
   numerical and finds one root; there is no symbolic simplification.
 - Linear plot axes only, straight-line fits only.
-- Keywords (`to`, `solve`, `plot`, `for`, `near`, `vs`, `with fit`) are
-  English in both languages. Some plot labels and summaries are still
-  English in the Romanian interface.
 - Use a decimal point (`4.7`) in calculations; CSV files with `;` separators
   may use decimal commas.
 - Results are shown to a set number of significant figures (4 by default);
@@ -246,35 +241,3 @@ The full license texts of everything included in the website are in
 linked from the site's footer).
 
 Made by Tefitzco · contact@tefitzco.com
-
----
-
-## Pe scurt, în română
-
-**Tefitzco Calc** este un caiet de calcule inginerești cu unități de
-măsură, gratuit și open source, care rulează în întregime în browser.
-Scrieți `R1 = 4.7 kΩ`, apoi `I = 12 V / R1`, și obțineți `2.553 mA`, scris ca
-într-un calcul pe hârtie. Interfața și mesajele de eroare sunt în română și
-în engleză; cuvintele cheie (`to`, `solve`, `plot`, `for`) rămân în engleză.
-
-- Numere complexe și fazori pentru circuite de curent alternativ:
-  `Z = (3 + 4j) Ω`, `V = 5∠30° V`, `ZL(10 mH, 1 kHz)`, `parallel(Z1, Z2)`.
-- Incertitudini: `R = 4.70 ± 0.05 kΩ`, `R_nom ± 1 %`, propagate prin orice
-  formulă sau simulate cu `with monte carlo`.
-- Sisteme de ecuații liniare (`solve eq1, eq2 for I_1, I_2`) și matrice
-  cu unități: `inv`, `det`, `transpose`, `linsolve`.
-- Editare comodă: sugestii de nume, funcții și unități, `\angle` pentru ∠,
-  anulare/refacere, secțiuni `##` cu cuprins, comentarii.
-- Funcționează fără internet după prima vizită și se poate instala ca
-  aplicație (opțiunea „Instalare” din meniul browserului).
-- Biblioteca de formule (butonul „Formule”): calcule de electronică gata
-  făcute, cu exemple rezolvate, care se caută și se inserează în caiet.
-- Instrumente numerice: `integral`, `derivative`, `maxof`/`argmax`,
-  `sumof`, `interp`, `trapz`, `std`, `median`.
-- Fără cont și fără cookie-uri (vizitele sunt numărate cu Cloudflare Web
-  Analytics, fără cookie-uri): caietele rămân în browserul
-  dumneavoastră și în fișierele pe care le salvați.
-- Pornire locală: `npm install`, apoi `npm run dev`.
-- Contribuții (inclusiv corecturi la traducere): vedeți
-  [CONTRIBUTING.md](CONTRIBUTING.md).
-- Licență MIT.

@@ -91,12 +91,6 @@ describe('typing values with uncertainty', () => {
     expect(last(['± 2']).error).toMatch(/both sides of ±/);
     expect(last(['[1, 2] ± 1']).error).toBe('± works on single values, not on vectors.');
   });
-
-  it('the messages are in Romanian too', () => {
-    const r = evaluateNotebook(['5 V ± 1 A', '± 2'], DEFAULT_SETTINGS, [], 'ro');
-    expect(r[0].error).toMatch(/^Incertitudinea trebuie să fie de același fel/);
-    expect(r[1].error).toMatch(/de ambele părți ale lui ±/);
-  });
 });
 
 describe('first-order propagation', () => {
@@ -204,8 +198,8 @@ describe('Monte Carlo', () => {
     expect(last(['x = 0.5 ± 1', 'sqrt(x) with monte carlo']).error).toMatch(/Monte Carlo draws could not be calculated/);
   });
 
-  it('notes are in Romanian too', () => {
-    const r = evaluateNotebook(['x = 2 ± 0.1', 'x^2 with monte carlo'], DEFAULT_SETTINGS, [], 'ro');
-    expect(r[1].tex).toMatch(/Monte Carlo, 4000 extrageri; 95 \\% între/);
+  it('the note gives the number of draws and the 95 % range', () => {
+    const r = evaluateNotebook(['x = 2 ± 0.1', 'x^2 with monte carlo'], DEFAULT_SETTINGS);
+    expect(r[1].tex).toMatch(/Monte Carlo, 4000 draws; 95 \\% /);
   });
 });

@@ -3,12 +3,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { evaluateNotebook, type LineResult } from '../src/engine';
-import { EXAMPLES, exampleDoc, type Lang } from '../src/examples';
+import { EXAMPLES, exampleDoc } from '../src/examples';
 import { valueIn } from './helpers';
 
-function run(id: string, lang: Lang = 'en') {
-  const d = exampleDoc(id, lang);
-  const results = evaluateNotebook(d.lines, d.settings, d.data, lang);
+function run(id: string) {
+  const d = exampleDoc(id);
+  const results = evaluateNotebook(d.lines, d.settings, d.data);
   /** The result of the line with exactly this text. */
   const at = (text: string): LineResult => {
     const i = d.lines.indexOf(text);
@@ -140,27 +140,13 @@ describe('Measurement uncertainty', () => {
 
 describe('every example', () => {
   for (const ex of EXAMPLES) {
-    for (const lang of ['en', 'ro'] as Lang[]) {
-      it(`${ex.id} (${lang}) runs with errors only where intended`, () => {
-        const { d, results } = run(ex.id, lang);
-        const errors = results.map((r, i) => (r.error ? `${d.lines[i]}: ${r.error}` : '')).filter(Boolean);
-        const tourError = lang === 'ro' ? /^V_in \+ I: Nu pot aduna o tensiune/ : /^V_in \+ I: Can't add a voltage/;
-        expect(errors).toEqual(ex.id === 'tour' ? [expect.stringMatching(tourError)] : []);
-        expect(d.lines.length).toBe(ex.lines.length);
-      });
-    }
+    it(`${ex.id} runs with errors only where intended`, () => {
+      const { d, results } = run(ex.id);
+      const errors = results.map((r, i) => (r.error ? `${d.lines[i]}: ${r.error}` : '')).filter(Boolean);
+      expect(errors).toEqual(ex.id === 'tour' ? [expect.stringMatching(/^V_in \+ I: Can't add a voltage/)] : []);
+      expect(d.lines.length).toBe(ex.lines.length);
+    });
   }
-
-  it('has the same formulas in both languages, only notes differ', () => {
-    for (const ex of EXAMPLES) {
-      const en = exampleDoc(ex.id, 'en').lines;
-      const ro = exampleDoc(ex.id, 'ro').lines;
-      en.forEach((l, i) => {
-        if (!l.startsWith('#')) expect(ro[i]).toBe(l);
-        else expect(ro[i].startsWith('#')).toBe(true);
-      });
-    }
-  });
 });
 
 describe('voltage divider', () => {

@@ -97,7 +97,7 @@ export function axisUnit(values: Scalar[], what: string): AxisUnit {
   if (first === undefined) throw new Error('axisUnit needs at least one value');
   for (const v of finite) {
     if (!sameDims(dimsOf(v), dimsOf(first))) {
-      throw new CalcError(M().axisMix(describeKind(first), describeKind(v), what.startsWith('y') ? 'y' : 'x'));
+      throw new CalcError(M.axisMix(describeKind(first), describeKind(v), what.startsWith('y') ? 'y' : 'x'));
     }
   }
   // Axes always use SI prefixes, whatever the notation setting.

@@ -109,8 +109,8 @@ const WITH_ERROR_BARS = /\s+with\s+(?:a\s+)?(?:weighted\s+(?:linear\s+|straight[
 /** Read the text after "plot". Throws CalcError if it can't be read. */
 export function parsePlotSpec(text: string): PlotSpec {
   let rest = text.trim();
-  if (!rest) throw new CalcError(M().plotWhat);
-  if (WITH_ERROR_BARS.test(rest)) throw new CalcError(M().fitToLab);
+  if (!rest) throw new CalcError(M.plotWhat);
+  if (WITH_ERROR_BARS.test(rest)) throw new CalcError(M.fitToLab);
   const fit = WITH_FIT.test(rest);
   rest = rest.replace(WITH_FIT, '');
   let forVar: PlotSpec['forVar'];
@@ -119,20 +119,20 @@ export function parsePlotSpec(text: string): PlotSpec {
     forVar = { name: m[1].replace(/µ/g, 'μ'), from: m[2].trim(), to: m[3].trim() };
     rest = ` ${rest}`.slice(0, m.index).trim();
   } else if (/\sfor\s/.test(` ${rest} `)) {
-    throw new CalcError(M().plotRange);
+    throw new CalcError(M.plotRange);
   }
   const parts = splitTop(rest, /\s*,\s*/y);
-  if (parts.some((p) => !p)) throw new CalcError(M().missingCurve);
-  if (parts.length > MAX_SERIES) throw new CalcError(M().tooManyCurves(MAX_SERIES));
+  if (parts.some((p) => !p)) throw new CalcError(M.missingCurve);
+  if (parts.length > MAX_SERIES) throw new CalcError(M.tooManyCurves(MAX_SERIES));
   const series = parts.map((p) => {
     const vs = splitTop(p, /\s+vs\.?\s+/y);
-    if (vs.length > 2) throw new CalcError(M().vsOnce(p));
+    if (vs.length > 2) throw new CalcError(M.vsOnce(p));
     return vs.length === 2 ? { y: vs[0], x: vs[1] } : { y: vs[0] };
   });
   if (!forVar) {
     const lastX = [...series].reverse().find((s) => s.x)?.x;
     if (!lastX) {
-      throw new CalcError(M().plotAgainst);
+      throw new CalcError(M.plotAgainst);
     }
     for (const s of series) s.x ??= lastX;
   }
@@ -149,7 +149,7 @@ function isData(tree: MathNode): boolean {
 
 function scalarAt(text: string, what: 'start' | 'end', ctx: EvalContext): Scalar {
   const v = evaluateParsed(parseExpression(text, false), ctx).value;
-  if (Array.isArray(v)) throw new CalcError(M().rangeEndOne(what, described(v)));
+  if (Array.isArray(v)) throw new CalcError(M.rangeEndOne(what, described(v)));
   return v;
 }
 
@@ -158,14 +158,14 @@ function samples(from: Scalar, to: Scalar, name: string): Scalar[] {
   // "for t = 0 to 5 s": a bare 0 takes the unit of the end.
   if (!isUnit(from) && from === 0 && isUnit(to)) from = math.unit(0, to.formatUnits());
   if (isUnit(from) !== isUnit(to) || (isUnit(from) && isUnit(to) && !from.equalBase(to))) {
-    throw new CalcError(M().rangeKinds(name, described(from), described(to)));
+    throw new CalcError(M.rangeKinds(name, described(from), described(to)));
   }
   realOnly(from);
   realOnly(to);
   const unit = isUnit(from) ? from.formatUnits() : '';
   const a = isUnit(from) ? from.toNumber(unit) : (from as number);
   const b = isUnit(to) ? to.toNumber(unit) : (to as number);
-  if (a === b) throw new CalcError(M().rangeSame(name));
+  if (a === b) throw new CalcError(M.rangeSame(name));
   return Array.from({ length: SAMPLES }, (_, i) => {
     const x = a + ((b - a) * i) / (SAMPLES - 1);
     return unit ? math.unit(x, unit) : x;
@@ -173,9 +173,9 @@ function samples(from: Scalar, to: Scalar, name: string): Scalar[] {
 }
 
 function asColumn(v: Value, n: number, label: string): Scalar[] {
-  if (isMatrix(v)) throw new CalcError(M().vectorPerPoint(label));
+  if (isMatrix(v)) throw new CalcError(M.vectorPerPoint(label));
   if (!isVector(v)) return Array(n).fill(v);
-  if (v.length !== n) throw new CalcError(M().seriesLength(label, v.length, n));
+  if (v.length !== n) throw new CalcError(M.seriesLength(label, v.length, n));
   return v;
 }
 
@@ -191,7 +191,7 @@ function sweep(text: string, name: string, xs: Scalar[], ctx: EvalContext): (Sca
     const ys = xs.map((x) => {
       try {
         const v = at(x);
-        if (Array.isArray(v)) throw new CalcError(M().vectorPerPoint(text));
+        if (Array.isArray(v)) throw new CalcError(M.vectorPerPoint(text));
         return v;
       } catch (e) {
         firstError ??= e;
@@ -238,7 +238,7 @@ export function evaluatePlot(spec: PlotSpec, ctx: EvalContext, settings: FormatS
     const p = parseExpression(s.y, false);
     if (s.x !== undefined) {
       const xv = evaluateParsed(parseExpression(s.x, false), ctx).value;
-      if (!isVector(xv)) throw new CalcError(M().againstList(s.x, described(xv)));
+      if (!isVector(xv)) throw new CalcError(M.againstList(s.x, described(xv)));
       const ys = asColumn(evaluateParsed(p, ctx).value, xv.length, s.y);
       return { label: s.y, xs: xv as Scalar[], ys: ys as (Scalar | undefined)[], style: isData(p.tree) ? 'points' as const : 'line' as const, xText: s.x };
     }
@@ -275,7 +275,7 @@ export function evaluatePlot(spec: PlotSpec, ctx: EvalContext, settings: FormatS
       try {
         f = fitLine(pairs.map((q) => q[0]), pairs.map((q) => q[1]));
       } catch (e) {
-        if (e instanceof CalcError) throw new CalcError(M().cantFit(r.label, e.message));
+        if (e instanceof CalcError) throw new CalcError(M.cantFit(r.label, e.message));
         throw e;
       }
       const s = series[i];

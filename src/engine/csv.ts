@@ -119,20 +119,20 @@ export function parseCsv(text: string): DataTable {
     .split(/\r\n|\n|\r/)
     .map((l, i) => ({ l, line: i + 1 }))
     .filter(({ l }) => l.trim() !== '' && !l.trimStart().startsWith('#'));
-  if (!kept.length) throw new CsvError(M().csvNoData);
+  if (!kept.length) throw new CsvError(M.csvNoData);
   const lines = kept.map((k) => k.l);
   const sep = detectSeparator(lines[0]);
   const decimalComma = sep !== ',';
   const table = lines.map((l) => splitRow(l, sep));
   const width = table[0].length;
-  if (width > MAX_COLUMNS) throw new CsvError(M().csvTooManyColumns(width, MAX_COLUMNS));
+  if (width > MAX_COLUMNS) throw new CsvError(M.csvTooManyColumns(width, MAX_COLUMNS));
 
   const hasHeader = table[0].some((c) => c !== '' && parseCell(c, decimalComma) === undefined);
   const headers = hasHeader ? table[0] : table[0].map((_, i) => `col${i + 1}`);
   const body = hasHeader ? table.slice(1) : table;
   const lineOf = (r: number) => kept[r + (hasHeader ? 1 : 0)].line;
-  if (!body.length) throw new CsvError(M().csvHeaderOnly);
-  if (body.length > MAX_ROWS) throw new CsvError(M().csvTooManyRows(body.length, MAX_ROWS));
+  if (!body.length) throw new CsvError(M.csvHeaderOnly);
+  if (body.length > MAX_ROWS) throw new CsvError(M.csvTooManyRows(body.length, MAX_ROWS));
 
   const used = new Set<string>();
   const columns: DataColumn[] = headers.map((header, k) => {
@@ -140,7 +140,7 @@ export function parseCsv(text: string): DataTable {
     let unit = '';
     if (unitText !== undefined) {
       const parsed = parseUnit(unitText);
-      if (parsed === undefined) throw new CsvError(M().csvHeaderUnit(unitText, k + 1));
+      if (parsed === undefined) throw new CsvError(M.csvHeaderUnit(unitText, k + 1));
       unit = parsed;
     }
     let name = columnName(label, k);
@@ -151,23 +151,23 @@ export function parseCsv(text: string): DataTable {
 
   body.forEach((row, r) => {
     if (row.length !== width) {
-      throw new CsvError(M().csvRowWidth(lineOf(r), row.length, width));
+      throw new CsvError(M.csvRowWidth(lineOf(r), row.length, width));
     }
     row.forEach((cell, k) => {
       const col = columns[k];
-      const where = M().csvWhere(lineOf(r), col.name);
-      if (cell === '') throw new CsvError(M().csvEmptyCell(where));
+      const where = M.csvWhere(lineOf(r), col.name);
+      if (cell === '') throw new CsvError(M.csvEmptyCell(where));
       const v = parseCell(cell, decimalComma);
-      if (v === undefined) throw new CsvError(M().csvNotNumber(cell, where));
+      if (v === undefined) throw new CsvError(M.csvNotNumber(cell, where));
       if (typeof v === 'number') col.values.push(col.unit ? math.unit(v, col.unit) : v);
-      else if (col.unit) throw new CsvError(M().csvDoubleUnit(where));
+      else if (col.unit) throw new CsvError(M.csvDoubleUnit(where));
       else col.values.push(v);
     });
   });
   for (const col of columns) {
     const odd = col.values.find((v) => !sameDims(dimsOf(v), dimsOf(col.values[0])));
     if (odd !== undefined) {
-      throw new CsvError(M().csvColumnMix(col.name, describeKind(col.values[0]), describeKind(odd)));
+      throw new CsvError(M.csvColumnMix(col.name, describeKind(col.values[0]), describeKind(odd)));
     }
   }
   return { columns, rows: body.length };

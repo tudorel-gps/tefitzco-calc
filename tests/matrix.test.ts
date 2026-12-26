@@ -2,7 +2,6 @@
 // worked out by hand (cofactor expansion for determinants and inverses,
 // substitution for the systems); the working is in each test's name or comment.
 import { describe, it, expect } from 'vitest';
-import { evaluateNotebook } from '../src/engine';
 import { last, run, valueIn, partsIn } from './helpers';
 
 /** The entries of a matrix result as plain numbers in `unit` (SI if none). */
@@ -264,25 +263,5 @@ describe('solve ... for x, y: systems by name', () => {
 
   it('a later line using an unknown of a failed system is told which line failed', () => {
     expect(last(['solve x*y = 2, x + y = 3 for x, y', 'y + 1']).error).toMatch(/line 1/);
-  });
-});
-
-describe('Romanian messages for matrices and systems', () => {
-  const ro = (lines: string[]) => evaluateNotebook(lines, undefined, [], 'ro').at(-1)!;
-
-  it('singular matrix', () => {
-    expect(ro(['inv([1, 2; 2, 4])']).error).toBe(
-      'inv(): matricea este singulară (rândurile ei depind unele de altele), deci nu există un singur răspuns.',
-    );
-  });
-
-  it('sizes that do not fit', () => {
-    expect(ro(['[1, 2; 3, 4] * [1, 2, 3]']).error).toBe(
-      'Nu pot înmulți o matrice 2×2 și un vector cu 3 valori: dimensiunile lor nu se potrivesc.',
-    );
-  });
-
-  it('not a linear system', () => {
-    expect(ro(['solve x*y = 2, x + y = 3 for x, y']).error).toMatch(/nu sunt liniare în x, y/);
   });
 });

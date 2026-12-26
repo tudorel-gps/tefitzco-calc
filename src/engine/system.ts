@@ -173,29 +173,29 @@ function inferDims(eqs: { lhs: Parsed; rhs: Parsed }[], unknowns: string[], ctx:
 export function solveSystem(text: string, unknownsList: string[], guessText: string | undefined, ctx: EvalContext): SystemSolution {
   const unknowns = unknownsList;
   const parts = splitTopLevel(text);
-  if (parts.length !== unknowns.length) throw new CalcError(M().sysCount(parts.length, unknowns.length));
+  if (parts.length !== unknowns.length) throw new CalcError(M.sysCount(parts.length, unknowns.length));
   const equations = parts.map((t) => {
     const [lt, rt] = splitEquation(t);
-    if (!lt || !rt) throw new CalcError(M().bothSides);
+    if (!lt || !rt) throw new CalcError(M.bothSides);
     return { lhs: parseExpression(lt, false), rhs: parseExpression(rt, false) };
   });
   const used = new Set(equations.flatMap((e) => [...namesUsed(e.lhs.tree).symbols, ...namesUsed(e.rhs.tree).symbols]));
   const missing = unknowns.find((u) => !used.has(u));
-  if (missing) throw new CalcError(M().notInEquation(missing));
+  if (missing) throw new CalcError(M.notInEquation(missing));
 
   // Units of the unknowns: from the starting values, or worked out from the equations.
   let dims: Dims[] | undefined;
   let start: number[] = unknowns.map(() => 0);
   if (guessText !== undefined && guessText.trim() !== '') {
     const guesses = splitTopLevel(guessText);
-    if (guesses.length !== unknowns.length) throw new CalcError(M().sysGuesses(unknowns.length));
+    if (guesses.length !== unknowns.length) throw new CalcError(M.sysGuesses(unknowns.length));
     const values = guesses.map((g) => evaluateParsed(parseExpression(g, false), ctx).value);
-    if (values.some(Array.isArray)) throw new CalcError(M().sysGuesses(unknowns.length));
+    if (values.some(Array.isArray)) throw new CalcError(M.sysGuesses(unknowns.length));
     dims = values.map((v) => [...dimsOf(v as Scalar)]);
     start = values.map((v) => siParts(v as Scalar).re);
   } else {
     dims = inferDims(equations, unknowns, ctx);
-    if (!dims) throw new CalcError(M().sysUnits(unknowns.join(', ')));
+    if (!dims) throw new CalcError(M.sysUnits(unknowns.join(', ')));
   }
   const bases = dims;
 
@@ -207,8 +207,8 @@ export function solveSystem(text: string, unknownsList: string[], guessText: str
     return equations.map((e, i) => {
       const a = evaluateParsed(e.lhs, c).value;
       const b = evaluateParsed(e.rhs, c).value;
-      if (Array.isArray(a) || Array.isArray(b)) throw new CalcError(M().solveVector);
-      if (a !== 0 && b !== 0 && !sameDims(dimsOf(a), dimsOf(b))) throw new CalcError(M().sysSides(i + 1, described(a), described(b)));
+      if (Array.isArray(a) || Array.isArray(b)) throw new CalcError(M.solveVector);
+      if (a !== 0 && b !== 0 && !sameDims(dimsOf(a), dimsOf(b))) throw new CalcError(M.sysSides(i + 1, described(a), described(b)));
       const pa = siParts(a);
       const pb = siParts(b);
       return { re: pa.re - pb.re, im: pa.im - pb.im, scale: Math.max(Math.hypot(pa.re, pa.im), Math.hypot(pb.re, pb.im)) };
@@ -250,7 +250,7 @@ export function solveSystem(text: string, unknownsList: string[], guessText: str
   });
   const off = (got: { re: number; im: number }, want: { re: number; im: number }, scale: number) =>
     Math.hypot(got.re - want.re, got.im - want.im) > 1e-7 * Math.max(scale, 1e-300);
-  if (rp.some((r, i) => off(r, predicted[i], Math.max(r.scale, r0[i].scale)))) throw new CalcError(M().sysNonlinear(names));
+  if (rp.some((r, i) => off(r, predicted[i], Math.max(r.scale, r0[i].scale)))) throw new CalcError(M.sysNonlinear(names));
 
   const A = equations.map((_e, i) => columns.map((col) => col[i]));
   // A·(s − base) = −r(base)
@@ -258,7 +258,7 @@ export function solveSystem(text: string, unknownsList: string[], guessText: str
   try {
     ds = solveNumbers(A, r0.map((r) => ({ re: -r.re, im: -r.im })));
   } catch (e) {
-    if (e instanceof CalcError) throw new CalcError(M().sysSingular);
+    if (e instanceof CalcError) throw new CalcError(M.sysSingular);
     throw e;
   }
   const values = unknowns.map((_u, j) => {

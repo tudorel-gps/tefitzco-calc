@@ -10,7 +10,7 @@
 
 - [ ] `npm run lint`, `npm test` and `npm run build` pass
 - [ ] Tests added or updated (for maths: expected values worked out by hand or from a cited source, with the working in a comment)
-- [ ] Every new or changed text has English **and** Romanian strings (`src/i18n.ts`, `src/engine/messages.ts`, `src/examples.ts`)
+- [ ] New or changed text is in English, in the files AGENTS.md names
 - [ ] NOTES.md updated (status, decisions or known issues), if behaviour changed
 - [ ] CHANGELOG.md has a line under "Unreleased"
 - [ ] No new tracking, cookies, external requests or new runtime dependencies (or explained below)

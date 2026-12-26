@@ -172,10 +172,10 @@ export function siUnitText(dims: Dims): string {
 
 /** Plain-language description of what kind of quantity this is. */
 export function describeKind(v: Value): string {
-  if (isMatrix(v)) return M().matrixOf(v.length, v[0].length);
-  if (isVector(v)) return M().vectorOf(v.length);
-  if (!isUnit(v) || isDimensionless(v)) return M().plainNumber;
+  if (isMatrix(v)) return M.matrixOf(v.length, v[0].length);
+  if (isVector(v)) return M.vectorOf(v.length);
+  if (!isUnit(v) || isDimensionless(v)) return M.plainNumber;
   const nd = findDimension(dimsOf(v));
-  if (nd) return M().kind(nd.name);
-  return M().quantityIn(siUnitText(dimsOf(v)));
+  if (nd) return M.kind(nd.name);
+  return M.quantityIn(siUnitText(dimsOf(v)));
 }

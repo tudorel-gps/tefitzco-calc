@@ -34,13 +34,6 @@ body:
       placeholder: "Safari 18 on macOS 15"
     validations:
       required: true
-  - type: dropdown
-    id: language
-    attributes:
-      label: Interface language
-      options:
-        - English
-        - Română
   - type: textarea
     id: extra
     attributes:
