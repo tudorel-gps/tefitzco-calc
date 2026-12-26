@@ -458,3 +458,41 @@ kbd {
   .print-footer { display: block; margin-top: 8mm; font-size: 8pt; color: #666; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* ---- feedback link and panel ---- */
+.foot .foot-link, .foot .foot-link:hover:not(:disabled) {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.feedback {
+  width: min(26rem, calc(100vw - 2rem));
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+}
+.feedback::backdrop { background: rgb(0 0 0 / 0.4); }
+.feedback h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
+.feedback p { margin: 0 0 0.9rem; }
+.feedback .button {
+  display: inline-block;
+  font: inherit;
+  text-decoration: none;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+.feedback .button.button-primary { color: var(--paper); background: var(--accent); }
+.feedback .button.button-ghost, .feedback .button.button-ghost:hover:not(:disabled) { color: var(--ink); background: var(--bg); border-color: var(--rule); }
+.feedback .button.button-ghost:hover:not(:disabled) { border-color: var(--accent); }
+.feedback .feedback-copy { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+.feedback .feedback-status { min-height: 1.4em; color: var(--muted); font-size: 0.9rem; }
+.feedback .feedback-close { margin: 0; text-align: right; }
+@media print { .feedback { display: none; } }

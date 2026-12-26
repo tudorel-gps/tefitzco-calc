@@ -8,6 +8,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Added (the Tefitzco family)
 
+- "Feedback" link in the footer: a small panel with an email link (subject and
+  an empty template) and the address to copy. Nothing is sent by the page.
 - docs/CSV-FORMAT.md: the one CSV format the tools exchange (UTF-8, comma,
   decimal point, `name [unit]` header, `#` comments), with a real export
   from Tefitzco Plot as the example.

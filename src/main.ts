@@ -9,6 +9,7 @@ import { WORDS, fill, initialLang, type Words } from './i18n';
 import { DocError, emptyDoc, fileName, fromHash, fromJson, hasNotebook, parse, serialize, toHash, toJson, type NotebookDoc } from './doc';
 import { toMarkdown } from './markdown';
 import { REPO_URL } from './site';
+import { initFeedback } from './feedback';
 import { searchLibrary, entryLines, entryText, LIBRARY, type LibraryEntry } from './library';
 import { complete, applyCompletion, completionKeyAction, type CompletionResult } from './complete';
 import { History, type Snapshot } from './history';
@@ -1117,6 +1118,7 @@ renderDocHead();
 syncRows();
 recalc();
 void openFromHash();
+initFeedback('Tefitzco Calc');
 
 // ---- offline (PWA) ---------------------------------------------------------------------------
 // The service worker (written by the build, see src/pwa.ts) keeps every file
