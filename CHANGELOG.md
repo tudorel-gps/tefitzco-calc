@@ -25,6 +25,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Offline mode works on the live site: the page is stored as `./`, because
+  Cloudflare redirects `/index.html` and browsers refuse a redirected page.
 - `3 + 4i` with no `i` defined now says to use j for the imaginary unit,
   instead of suggesting i = 10.
 - Autocomplete: Enter makes a new line unless a suggestion was chosen

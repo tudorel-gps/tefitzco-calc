@@ -372,7 +372,7 @@ of 3 (`2.553×10⁻³ A`); scientific uses one digit before the point.
   `vite.config.ts` collects the files the build wrote plus `public/`,
   and `src/pwa.ts` turns that list into `sw.js`. The cache is named after
   a hash of the files, so every deploy gets a new cache and the old one
-  is deleted on activation. Pages: network first, the stored index.html
+  is deleted on activation. Pages: network first, the stored page (`./`)
   when offline (so the URL fragment with a shared notebook still opens).
   Other files: cache first (their names carry content hashes). KaTeX's
   woff/ttf fonts are left out: current browsers use the woff2 ones
