@@ -1,7 +1,7 @@
 // Complex numbers and phasors. Every expected value below was worked out by
 // hand; the working is in the comment or the test name.
 import { describe, it, expect } from 'vitest';
-import { evaluateNotebook, DEFAULT_SETTINGS } from '../src/engine';
+import { DEFAULT_SETTINGS } from '../src/engine';
 import { last, run, partsIn, valueIn } from './helpers';
 
 const polar = { ...DEFAULT_SETTINGS, complex: 'polar' as const };
@@ -285,13 +285,6 @@ describe('complex values where only real numbers make sense', () => {
   it('sqrt of a negative number says how to get the imaginary root', () => {
     expect(last(['sqrt(-9)']).error).toBe('sqrt(-9) has no real-number result. For the imaginary root, write j*sqrt(9).');
     expect(last(['j*sqrt(9)']).display).toBe('3j');
-  });
-
-  it('errors are in Romanian too', () => {
-    const r = evaluateNotebook(['min(3 + 4j, 1)', '5∠30', 'ZL(1 V, 1 Hz)'], DEFAULT_SETTINGS, [], 'ro');
-    expect(r[0].error).toMatch(/este nevoie de un număr real/);
-    expect(r[1].error).toMatch(/Scrieți un fazor/);
-    expect(r[2].error).toMatch(/are nevoie de o inductanță/);
   });
 });
 

@@ -47,7 +47,7 @@ export function withDims(z: C, dims: Dims): Scalar {
 }
 
 export function checkSquare(a: Matrix, fn: string): void {
-  if (a.length !== a[0].length) throw new CalcError(M().matrixSquare(fn, a.length, a[0].length));
+  if (a.length !== a[0].length) throw new CalcError(M.matrixSquare(fn, a.length, a[0].length));
 }
 
 /** Row and column units of a matrix whose units fit together, or an error. */
@@ -58,7 +58,7 @@ function rowColDims(a: Matrix, fn: string): { row: Dims[]; col: Dims[] } {
   for (let i = 0; i < d.length; i++) {
     for (let j = 0; j < d[i].length; j++) {
       const expected = row[i].map((p, k) => p + col[j][k]);
-      if (!sameDims(d[i][j], expected)) throw new CalcError(M().matrixUnits(fn));
+      if (!sameDims(d[i][j], expected)) throw new CalcError(M.matrixUnits(fn));
     }
   }
   return { row, col };
@@ -71,17 +71,17 @@ function eliminate(a: Matrix, rhs: C[][], fn: string): { x: C[][]; det: C } {
   const B = rhs.map((r) => r.slice());
   // Scale rows, then columns, so that the largest entry of each is 1.
   const rs = A.map((r) => 1 / Math.max(...r.map(abs)));
-  if (rs.some((s) => !Number.isFinite(s))) throw new CalcError(M().matrixSingular(fn));
+  if (rs.some((s) => !Number.isFinite(s))) throw new CalcError(M.matrixSingular(fn));
   A.forEach((r, i) => r.forEach((x, j) => (r[j] = scaleC(x, rs[i]))));
   B.forEach((r, i) => r.forEach((x, j) => (r[j] = scaleC(x, rs[i]))));
   const cs = A[0].map((_, j) => 1 / Math.max(...A.map((r) => abs(r[j]))));
-  if (cs.some((s) => !Number.isFinite(s))) throw new CalcError(M().matrixSingular(fn));
+  if (cs.some((s) => !Number.isFinite(s))) throw new CalcError(M.matrixSingular(fn));
   A.forEach((r) => r.forEach((x, j) => (r[j] = scaleC(x, cs[j]))));
   let det: C = { re: 1, im: 0 };
   for (let k = 0; k < n; k++) {
     let p = k;
     for (let i = k + 1; i < n; i++) if (abs(A[i][k]) > abs(A[p][k])) p = i;
-    if (abs(A[p][k]) < 1e-12) throw new CalcError(M().matrixSingular(fn));
+    if (abs(A[p][k]) < 1e-12) throw new CalcError(M.matrixSingular(fn));
     if (p !== k) {
       [A[p], A[k]] = [A[k], A[p]];
       [B[p], B[k]] = [B[k], B[p]];
@@ -146,13 +146,13 @@ export function inverse(a: Matrix): Matrix {
 /** Solve A·x = b. */
 export function linsolve(a: Matrix, b: Scalar[]): Scalar[] {
   checkSquare(a, 'linsolve');
-  if (b.length !== a.length) throw new CalcError(M().linsolveLength(a.length, b.length));
+  if (b.length !== a.length) throw new CalcError(M.linsolveLength(a.length, b.length));
   const { row, col } = rowColDims(a, 'linsolve');
   // bᵢ must have the unit of row i times one common unit: the unit of x is then bᵢ / Aᵢⱼ.
   const bd = b.map((s) => dimsOf(s));
   const extra = bd[0].map((p, k) => p - row[0][k]);
   bd.forEach((d, i) => {
-    if (!sameDims(d, row[i].map((p, k) => p + extra[k]))) throw new CalcError(M().linsolveUnits);
+    if (!sameDims(d, row[i].map((p, k) => p + extra[k]))) throw new CalcError(M.linsolveUnits);
   });
   const { x } = eliminate(a, b.map((s) => [siParts(s)]), 'linsolve');
   return x.map((r, j) => withDims(r[0], extra.map((p, k) => p - col[j][k])));

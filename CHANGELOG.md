@@ -6,6 +6,11 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- The Romanian interface, messages and example notes, and the language menu:
+  the tool is in English only.
+
 ### Added (the Tefitzco family)
 
 - "Feedback" link in the footer: a small panel with an email link (subject and

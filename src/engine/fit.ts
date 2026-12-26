@@ -30,8 +30,8 @@ export interface LineFitNumbers {
 /** Least-squares line through plain numbers. */
 export function fitLineNumbers(x: number[], y: number[]): LineFitNumbers {
   const n = x.length;
-  if (n !== y.length) throw new CalcError(M().fitCount(x.length, y.length));
-  if (n < 2) throw new CalcError(M().fitTwoPoints);
+  if (n !== y.length) throw new CalcError(M.fitCount(x.length, y.length));
+  if (n < 2) throw new CalcError(M.fitTwoPoints);
   const mx = x.reduce((s, v) => s + v, 0) / n;
   const my = y.reduce((s, v) => s + v, 0) / n;
   let sxx = 0;
@@ -42,7 +42,7 @@ export function fitLineNumbers(x: number[], y: number[]): LineFitNumbers {
     sxy += (x[i] - mx) * (y[i] - my);
     syy += (y[i] - my) ** 2;
   }
-  if (sxx === 0) throw new CalcError(M().fitDistinctX);
+  if (sxx === 0) throw new CalcError(M.fitDistinctX);
   // Rounding noise far below the size of the data is shown as 0, not 4×10⁻¹⁶.
   const yScale = Math.max(...y.map(Math.abs));
   const xScale = Math.max(...x.map(Math.abs));
@@ -91,7 +91,7 @@ function tidy(v: Scalar): Scalar {
 export function fitLine(xs: Scalar[], ys: Scalar[]): LineFit {
   const kind = (vals: Scalar[], axis: 'x' | 'y') => {
     const odd = vals.find((v) => !sameDims(dimsOf(v), dimsOf(vals[0])));
-    if (odd !== undefined) throw new CalcError(M().fitMix(axis, describeKind(vals[0]), describeKind(odd)));
+    if (odd !== undefined) throw new CalcError(M.fitMix(axis, describeKind(vals[0]), describeKind(odd)));
   };
   kind(xs, 'x');
   kind(ys, 'y');

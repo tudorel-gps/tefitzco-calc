@@ -14,11 +14,9 @@ describe('the Tefitzco family', () => {
     expect(readme).toContain('## Role in the ecosystem');
   });
 
-  it('says what Calc does not do, in both languages', () => {
-    for (const lang of ['en', 'ro'] as const) {
-      expect(WORDS[lang].notDo).toContain('Lab');
-      expect(WORDS[lang].notDo).toContain('Plot');
-      expect(WORDS[lang].rawToPlot).toContain('plot.tefitzco.com');
-    }
+  it('says what Calc does not do', () => {
+    expect(WORDS.notDo).toContain('Lab');
+    expect(WORDS.notDo).toContain('Plot');
+    expect(WORDS.rawToPlot).toContain('plot.tefitzco.com');
   });
 });

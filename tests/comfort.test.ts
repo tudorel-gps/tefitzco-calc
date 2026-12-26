@@ -4,7 +4,6 @@ import { describe, it, expect } from 'vitest';
 import { complete, applyCompletion, completionKeyAction, type CompletionContext } from '../src/complete';
 import { History, type Snapshot } from '../src/history';
 import { closestName, editDistance } from '../src/engine/suggest';
-import { evaluateNotebook } from '../src/engine';
 import { toMarkdown } from '../src/markdown';
 import { last, run } from './helpers';
 
@@ -124,10 +123,10 @@ describe('"did you mean" hints', () => {
     expect(closestName('foo', ['floor'])).toBeUndefined();
   });
 
-  it('appears in the error message, in English and Romanian', () => {
+  it('appears in the error message', () => {
     expect(last(['V_in = 12 V', 'Vin * 2']).error).toBe('Vin is not defined. Define it on a line above, like Vin = 10. Did you mean V_in?');
     expect(last(['sqr(4)']).error).toBe('There is no function called sqr(). Did you mean sqrt()?');
-    expect(evaluateNotebook(['tau = 1 ms', 'tua'], undefined, [], 'ro')[1].error).toMatch(/Ați vrut să scrieți tau\?$/);
+    expect(last(['tau = 1 ms', 'tua']).error).toMatch(/Did you mean tau\?$/);
   });
 });
 
@@ -219,12 +218,6 @@ describe('i for the imaginary unit', () => {
       expect(r.error).toBe(hint);
       expect(r.error).not.toMatch(/i = 10/);
     }
-  });
-
-  it('the same hint in Romanian', () => {
-    expect(evaluateNotebook(['3 + 4i'], undefined, [], 'ro')[0].error).toBe(
-      'Folosiți j pentru unitatea imaginară (convenția din electronică), ca în 3 + 4j. i rămâne liber pentru curenți: ca să-l folosiți ca variabilă, definiți-l pe o linie de mai sus, de exemplu i = 2 mA.',
-    );
   });
 
   it('with j it works: 3 + 4j has |z| = 5 (3-4-5 triangle)', () => {

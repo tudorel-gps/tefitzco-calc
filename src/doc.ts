@@ -38,7 +38,7 @@ export type DocErrorCode =
   | 'noDecompression'
   | 'damagedLink';
 
-/** Something wrong with a file or link. The UI turns the code into a sentence in the chosen language. */
+/** Something wrong with a file or link. The UI turns the code into a sentence. */
 export class DocError extends Error {
   constructor(
     public code: DocErrorCode,

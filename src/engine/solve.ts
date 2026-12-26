@@ -43,7 +43,7 @@ export function splitEquation(text: string): [string, string] {
     if (next === '=' || prev === '=' || prev === '<' || prev === '>' || prev === '!') continue;
     positions.push(i);
   }
-  if (positions.length !== 1) throw new CalcError(M().oneEquation);
+  if (positions.length !== 1) throw new CalcError(M.oneEquation);
   const [i] = positions;
   return [text.slice(0, i).trim(), text.slice(i + 1).trim()];
 }
@@ -56,7 +56,7 @@ interface Residual {
 const TOL = 1e-9;
 
 function asScalar(v: Value): Scalar {
-  if (Array.isArray(v)) throw new CalcError(M().solveVector);
+  if (Array.isArray(v)) throw new CalcError(M.solveVector);
   return v;
 }
 
@@ -140,11 +140,11 @@ function findRoot(g: (s: number) => Residual | null, s0: number, hasGuess: boole
 /** Solve `equation` for `unknown`. */
 export function solveEquation(equation: string, unknown: string, guessText: string | undefined, ctx: EvalContext): Solution {
   const [lt, rt] = splitEquation(equation);
-  if (!lt || !rt) throw new CalcError(M().bothSides);
+  if (!lt || !rt) throw new CalcError(M.bothSides);
   const lhs = parseExpression(lt, false);
   const rhs = parseExpression(rt, false);
   const used = new Set([...namesUsed(lhs.tree).symbols, ...namesUsed(rhs.tree).symbols]);
-  if (!used.has(unknown)) throw new CalcError(M().notInEquation(unknown));
+  if (!used.has(unknown)) throw new CalcError(M.notInEquation(unknown));
 
   const residual = (x: Scalar): Residual | null => {
     const scope = new Map(ctx.scope);
@@ -176,7 +176,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
     else if (g !== 0) base = math.divide(guess.toSI(), g) as Unit;
     else {
       const dim = findDimension(dimsOf(guess));
-      if (!dim) throw new CalcError(M().nonzeroGuess);
+      if (!dim) throw new CalcError(M.nonzeroGuess);
       base = math.unit(1, dim.unit);
     }
     s0 = g;
@@ -185,7 +185,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
     const fits = (b: Scalar) => [1.37, 0.73, 2.9, 1e-3, 1e3].some((s) => residual(scale(b, s)) !== null);
     const found = candidates.find(fits);
     if (found === undefined) {
-      throw new CalcError(M().solveUnit(unknown, equation));
+      throw new CalcError(M.solveUnit(unknown, equation));
     }
     base = found;
   }
@@ -198,7 +198,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
       scope.set(unknown, scale(base, s0 || 1));
       const a = evaluateParsed(lhs, { ...ctx, scope }).value;
       const b = evaluateParsed(rhs, { ...ctx, scope }).value;
-      throw new CalcError(M().guessSides(unknown, described(a), described(b)));
+      throw new CalcError(M.guessSides(unknown, described(a), described(b)));
     } catch (e) {
       if (e instanceof CalcError) throw e;
     }
@@ -206,7 +206,7 @@ export function solveEquation(equation: string, unknown: string, guessText: stri
   const root = findRoot(g, s0, hasGuess);
   if (root === undefined) {
     throw new CalcError(
-      hasGuess ? M().noSolutionNear(unknown) : M().noSolution(unknown, equation),
+      hasGuess ? M.noSolutionNear(unknown) : M.noSolution(unknown, equation),
     );
   }
   const value = scale(base, root);

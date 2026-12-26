@@ -11,7 +11,7 @@
 //   meas = csv                  data table; the CSV text comes with the line
 //   plot V_C(t) for t = 0 to 3 s   plot (see plot.ts)
 
-import { M, setMessageLanguage, type MessageLang } from './messages';
+import { M } from './messages';
 import type { MathNode } from 'mathjs';
 import { type Scalar, type Value, isVector } from './units';
 import { CONSTANTS } from './constants';
@@ -97,16 +97,16 @@ function applyUncertainty(
     case 'none':
       return { value };
     case 'skipped':
-      return { value, note: prop.reason === 'vector' ? M().uncVector : M().uncComplex };
+      return { value, note: prop.reason === 'vector' ? M.uncVector : M.uncComplex };
     case 'failed':
-      throw new CalcError(prop.mcFailures ? M().mcFailed(prop.mcFailures, MC_SAMPLES) : M().uncFailed);
+      throw new CalcError(prop.mcFailures ? M.mcFailed(prop.mcFailures, MC_SAMPLES) : M.uncFailed);
     case 'done': {
       const v = prop.info.value;
       result.value = v;
       result.uncertainty = prop.u;
       result.display = formatMeasured(v, prop.u, settings, shown);
       const note = prop.mc
-        ? M().mcNote(prop.mc.samples, formatValue(prop.mc.low, settings, shown), formatValue(prop.mc.high, settings, shown))
+        ? M.mcNote(prop.mc.samples, formatValue(prop.mc.low, settings, shown), formatValue(prop.mc.high, settings, shown))
         : undefined;
       return { value: v, info: prop.info, note };
     }
@@ -186,8 +186,8 @@ function classifyCalc(text: string): Classified {
 }
 
 function checkName(name: string, what: 'function' | 'parameter' | 'variable' | 'table'): void {
-  if (RESERVED.has(name)) throw new CalcError(M().builtinName(name, what));
-  if (name.startsWith('__')) throw new CalcError(M().noDoubleUnderscore);
+  if (RESERVED.has(name)) throw new CalcError(M.builtinName(name, what));
+  if (name.startsWith('__')) throw new CalcError(M.noDoubleUnderscore);
 }
 
 /** Split "a, b, f(c, d)" at top-level commas. */
@@ -263,21 +263,6 @@ export function evaluateNotebook(
   lines: string[],
   settings: FormatSettings = DEFAULT_SETTINGS,
   data: readonly (string | undefined | null)[] = [],
-  lang: MessageLang = 'en',
-): LineResult[] {
-  // Messages come out in `lang`; anything evaluated afterwards is English again.
-  setMessageLanguage(lang);
-  try {
-    return evaluateLines(lines, settings, data);
-  } finally {
-    setMessageLanguage('en');
-  }
-}
-
-function evaluateLines(
-  lines: string[],
-  settings: FormatSettings,
-  data: readonly (string | undefined | null)[],
 ): LineResult[] {
   const parsed = lines.map(classify);
   const scope = new Map<string, Value>();
@@ -305,9 +290,9 @@ function evaluateLines(
         case 'function': {
           const name = line.name!;
           checkName(name, 'function');
-          if (!line.text) throw new CalcError(M().nothingAfterFunction(name));
+          if (!line.text) throw new CalcError(M.nothingAfterFunction(name));
           const params = line.params!;
-          if (new Set(params).size !== params.length) throw new CalcError(M().duplicateParameter);
+          if (new Set(params).size !== params.length) throw new CalcError(M.duplicateParameter);
           params.forEach((q) => checkName(q, 'parameter'));
           p = parseExpression(line.text, false);
           const head = `${nameTex(name)}\\left(${params.map(nameTex).join(',\\ ')}\\right)`;
@@ -316,12 +301,12 @@ function evaluateLines(
           const used = namesUsed(p.tree);
           for (const s of used.symbols) {
             if (params.includes(s) || scope.has(s) || tables.has(s) || p.literals.has(s) || s in CONSTANTS) continue;
-            if (failed.has(s)) throw new CalcError(M().failedAbove(s, failed.get(s)!));
-            throw new CalcError(M().notParameter(s, `${name}(${[...params, s].join(', ')})`));
+            if (failed.has(s)) throw new CalcError(M.failedAbove(s, failed.get(s)!));
+            throw new CalcError(M.notParameter(s, `${name}(${[...params, s].join(', ')})`));
           }
           for (const f of used.calls) {
             if (f in FUNCTIONS || functions.has(f) || p.literals.has(f)) continue;
-            throw new CalcError(f === name ? M().callsItself(name) : M().noFunction(f));
+            throw new CalcError(f === name ? M.callsItself(name) : M.noFunction(f));
           }
           functions.set(name, {
             name,
@@ -340,7 +325,7 @@ function evaluateLines(
           if (line.params) {
             // A system: solve a = b, c = d for x, y
             const names = line.params;
-            if (new Set(names).size !== names.length) throw new CalcError(M().duplicateParameter);
+            if (new Set(names).size !== names.length) throw new CalcError(M.duplicateParameter);
             names.forEach((q) => checkName(q, 'variable'));
             const sys = solveSystem(line.text, names, line.guess, ctx);
             const shown: string[] = [];
@@ -380,7 +365,7 @@ function evaluateLines(
           const answer = u.info ? measuredTex(u.value as Scalar, result.uncertainty!, settings) : valueTex(sol.value, settings);
           result.tex =
             `${exprTex(sol.lhs, { settings })} = ${exprTex(sol.rhs, { settings })}` +
-            `\\quad\\Rightarrow\\quad ${lhsTex} = ${answer}${texNote(M().solvedNumerically)}${u.note ? texNote(u.note) : ''}`;
+            `\\quad\\Rightarrow\\quad ${lhsTex} = ${answer}${texNote(M.solvedNumerically)}${u.note ? texNote(u.note) : ''}`;
           scope.set(name, sol.value);
           if (u.info) uncertain.set(name, u.info);
           else uncertain.delete(name);
@@ -418,7 +403,7 @@ function evaluateLines(
 
         case 'table': {
           const args = splitArgs(line.text);
-          if (!args.length) throw new CalcError(M().listColumns);
+          if (!args.length) throw new CalcError(M.listColumns);
           const cols = args.map((a) => {
             const cp = parseExpression(a);
             return { p: cp, ev: evaluateParsed(cp, ctx) };
@@ -426,7 +411,7 @@ function evaluateLines(
           const lengths = cols.map((c) => (isVector(c.ev.value) ? c.ev.value.length : 1));
           const rows = Math.max(...lengths);
           const bad = lengths.find((n) => n !== 1 && n !== rows);
-          if (bad !== undefined) throw new CalcError(M().columnLengths(rows, bad));
+          if (bad !== undefined) throw new CalcError(M.columnLengths(rows, bad));
           const formatted = cols.map((c) => {
             const v = c.ev.value;
             return formatColumn(isVector(v) ? v : Array(rows).fill(v), settings, c.ev.target);
@@ -446,7 +431,7 @@ function evaluateLines(
         case 'expression': {
           if (line.name) {
             checkName(line.name, 'variable');
-            if (!line.text) throw new CalcError(M().nothingAfterVariable(line.name));
+            if (!line.text) throw new CalcError(M.nothingAfterVariable(line.name));
           }
           p = parseExpression(line.text);
           const formula = exprTex(p, { settings });
@@ -488,7 +473,7 @@ function evaluateLines(
         }
       }
     } catch (e) {
-      result.error = e instanceof CalcError ? e.message : M().internal;
+      result.error = e instanceof CalcError ? e.message : M.internal;
       result.value = undefined;
       result.display = undefined;
       result.texSteps = undefined;

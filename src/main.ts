@@ -4,13 +4,13 @@ import katex from 'katex';
 import { evaluateNotebook, DEFAULT_SETTINGS, type Notation, type LineResult } from './engine';
 import { LIGHT, DARK, plotSvg, type PlotTheme } from './plotsvg';
 import { createPlotView, type PlotView } from './plotview';
-import { EXAMPLES, exampleDoc, exampleTitle, type Lang } from './examples';
-import { WORDS, fill, initialLang, type Words } from './i18n';
+import { EXAMPLES, exampleDoc } from './examples';
+import { WORDS, fill, type Words } from './i18n';
 import { DocError, emptyDoc, fileName, fromHash, fromJson, hasNotebook, parse, serialize, toHash, toJson, type NotebookDoc } from './doc';
 import { toMarkdown } from './markdown';
 import { REPO_URL } from './site';
 import { initFeedback } from './feedback';
-import { searchLibrary, entryLines, entryText, LIBRARY, type LibraryEntry } from './library';
+import { searchLibrary, entryLines, CATEGORY_NAMES, LIBRARY, type LibraryEntry } from './library';
 import { complete, applyCompletion, completionKeyAction, type CompletionResult } from './complete';
 import { History, type Snapshot } from './history';
 
@@ -21,7 +21,6 @@ const PREFS_KEY = 'tefitzco-calc:prefs';
 
 type ThemePref = 'auto' | 'light' | 'dark';
 interface Prefs {
-  lang: Lang;
   theme: ThemePref;
 }
 
@@ -53,11 +52,11 @@ function loadPrefs(): Prefs {
     // ignore
   }
   const theme: ThemePref = saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'auto';
-  return { lang: initialLang(saved.lang ?? null, navigator.languages ?? [navigator.language]), theme };
+  return { theme };
 }
 
 /** The notebook kept in this browser, in the file format (or the older Stage 1–3 shape). */
-function loadDoc(lang: Lang): NotebookDoc {
+function loadDoc(): NotebookDoc {
   const raw = readStorage(DOC_KEY);
   if (raw) {
     try {
@@ -78,14 +77,14 @@ function loadDoc(lang: Lang): NotebookDoc {
       // unreadable: start with the example
     }
   }
-  return exampleDoc('tour', lang);
+  return exampleDoc('tour');
 }
 
 const prefs = loadPrefs();
-let doc: NotebookDoc = loadDoc(prefs.lang);
+let doc: NotebookDoc = loadDoc();
 
 function words(): Words {
-  return WORDS[prefs.lang];
+  return WORDS;
 }
 
 function save(): void {
@@ -104,7 +103,6 @@ const sigfigsEl = $<HTMLSelectElement>('sigfigs');
 const notationEl = $<HTMLSelectElement>('notation');
 const complexEl = $<HTMLSelectElement>('complex-form');
 const themeEl = $<HTMLSelectElement>('theme');
-const langEl = $<HTMLSelectElement>('lang');
 const examplesEl = $<HTMLSelectElement>('examples');
 const titleEl = $<HTMLInputElement>('doc-title');
 const authorEl = $<HTMLInputElement>('doc-author');
@@ -177,7 +175,7 @@ function docErrorText(e: unknown): string {
 function formatDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return new Intl.DateTimeFormat(prefs.lang === 'ro' ? 'ro-RO' : 'en-GB', { dateStyle: 'long' }).format(d);
+  return new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(d);
 }
 
 function today(): string {
@@ -309,7 +307,7 @@ function makeRow(): Row {
   return row;
 }
 
-/** Texts and labels of a row that depend on the language or the line number. */
+/** Texts and labels of a row that depend on the line number. */
 function labelRow(row: Row): void {
   const w = words();
   const n = rows.indexOf(row) + 1;
@@ -366,7 +364,7 @@ function show(row: Row, res: LineResult, steps: boolean, csv: string): void {
   row.comment.textContent = res.comment ?? '';
   row.comment.hidden = !res.comment;
 
-  const tableKey = res.table ? JSON.stringify([res.table, prefs.lang]) : '';
+  const tableKey = res.table ? JSON.stringify(res.table) : '';
   if (tableKey !== row.shownTable) {
     row.table.replaceChildren();
     if (res.table) {
@@ -410,7 +408,7 @@ function show(row: Row, res: LineResult, steps: boolean, csv: string): void {
 
 let lastAnnounced = '';
 function recalc(): void {
-  lastResults = evaluateNotebook(doc.lines, doc.settings, doc.data, prefs.lang);
+  lastResults = evaluateNotebook(doc.lines, doc.settings, doc.data);
   lastResults.forEach((res, i) => show(rows[i], res, doc.steps[i], doc.data[i] ?? ''));
   renderContents();
   // Tell screen readers about an error on the line being edited, once.
@@ -569,7 +567,7 @@ function importCsv(): void {
     const focused = rows.findIndex((r) => r.el.contains(document.activeElement));
     const at = focused >= 0 ? focused + 1 : doc.lines.length;
     const lines = [`${name} = csv`];
-    const result = evaluateNotebook([lines[0]], doc.settings, [text], prefs.lang)[0];
+    const result = evaluateNotebook([lines[0]], doc.settings, [text])[0];
     const cols = result.display?.match(/columns (.*)$/)?.[1].split(', ') ?? [];
     if (!result.error && cols.length >= 2) lines.push(`plot ${cols[1]} vs ${cols[0]}`);
     remember();
@@ -850,7 +848,7 @@ let contentsKey = '';
 
 function renderContents(): void {
   const items = lastResults.map((r, i) => ({ r, i })).filter(({ r }) => r.kind === 'heading' && r.note);
-  const key = JSON.stringify([items.map(({ r, i }) => [i, r.level, r.note]), prefs.lang]);
+  const key = JSON.stringify(items.map(({ r, i }) => [i, r.level, r.note]));
   if (key === contentsKey) return;
   contentsKey = key;
   contentsEl.hidden = !items.length;
@@ -876,19 +874,18 @@ let lastFocusedRow = -1;
 
 function renderLibrary(): void {
   const w = words();
-  const found = searchLibrary(librarySearch.value, prefs.lang);
+  const found = searchLibrary(librarySearch.value);
   libraryList.replaceChildren();
   for (const e of found) {
-    const t = entryText(e, prefs.lang);
     const li = el('li');
-    const h = el('h3', '', t.title);
-    h.append(el('span', 'cat', t.category));
-    const formulas = entryLines(e, prefs.lang).lines.filter((l) => l && !l.startsWith('#') && !l.startsWith('plot'));
+    const h = el('h3', '', e.title);
+    h.append(el('span', 'cat', CATEGORY_NAMES[e.category]));
+    const formulas = entryLines(e).lines.filter((l) => l && !l.startsWith('#') && !l.startsWith('plot'));
     const insert = el('button', '', w.libraryInsert);
     insert.type = 'button';
-    insert.setAttribute('aria-label', `${w.libraryInsert}: ${t.title}`);
+    insert.setAttribute('aria-label', `${w.libraryInsert}: ${e.title}`);
     insert.addEventListener('click', () => insertEntry(e));
-    li.append(h, el('p', '', t.summary), el('code', '', formulas.slice(-3).join('\n')), insert);
+    li.append(h, el('p', '', e.summary), el('code', '', formulas.slice(-3).join('\n')), insert);
     libraryList.append(li);
   }
   if (!found.length) libraryList.append(el('li', 'muted', w.libraryNone));
@@ -905,7 +902,7 @@ function openLibrary(): void {
 function insertEntry(e: LibraryEntry): void {
   remember();
   const previous = cloneDoc(doc);
-  const { lines, steps } = entryLines(e, prefs.lang);
+  const { lines, steps } = entryLines(e);
   let first: number;
   if (doc.lines.every((l) => !l.trim())) {
     // An empty notebook: the entry becomes the notebook.
@@ -924,7 +921,7 @@ function insertEntry(e: LibraryEntry): void {
   recalc();
   focusRow(first);
   lastFocusedRow = first + lines.length - 1;
-  toast(fill(words().libraryInserted, { title: entryText(e, prefs.lang).title, n: first + 1 }), {
+  toast(fill(words().libraryInserted, { title: e.title, n: first + 1 }), {
     label: words().undo,
     run: () => {
       doc = previous;
@@ -940,7 +937,7 @@ librarySearch.addEventListener('keydown', (e) => {
   // Enter inserts the first match.
   if (e.key === 'Enter') {
     e.preventDefault();
-    const first = searchLibrary(librarySearch.value, prefs.lang)[0];
+    const first = searchLibrary(librarySearch.value)[0];
     if (first) insertEntry(first);
   }
 });
@@ -949,12 +946,10 @@ notebookEl.addEventListener('focusin', (e) => {
   if (i >= 0) lastFocusedRow = i;
 });
 
-// ---- language ------------------------------------------------------------------------------
+// ---- texts ---------------------------------------------------------------------------------
 
-function applyLanguage(): void {
+function applyWords(): void {
   const w = words() as unknown as Record<string, unknown>;
-  document.documentElement.lang = prefs.lang;
-  langEl.value = prefs.lang;
   const text = (key: string | undefined) => (key && typeof w[key] === 'string' ? (w[key] as string) : undefined);
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((e) => {
     const t = text(e.dataset.i18n);
@@ -982,7 +977,7 @@ function applyLanguage(): void {
     k.append(el('kbd', '', isMac ? keys.replace(/Ctrl/g, '⌘') : keys));
     tr.insertCell().textContent = what;
   }
-  examplesEl.replaceChildren(new Option(ws.examplesPick, ''), ...EXAMPLES.map((ex) => new Option(exampleTitle(ex, prefs.lang), ex.id)));
+  examplesEl.replaceChildren(new Option(ws.examplesPick, ''), ...EXAMPLES.map((ex) => new Option(ex.title, ex.id)));
   rows.forEach(labelRow);
   if (libraryDialog.open) renderLibrary();
   renderContents();
@@ -1036,7 +1031,7 @@ examplesEl.addEventListener('change', () => {
   const id = examplesEl.value;
   examplesEl.value = '';
   if (!id) return;
-  const ex = exampleDoc(id, prefs.lang);
+  const ex = exampleDoc(id);
   replaceDoc(ex, words().replaced);
 });
 
@@ -1069,11 +1064,6 @@ themeEl.addEventListener('change', () => {
   prefs.theme = themeEl.value as ThemePref;
   savePrefs();
   applyTheme();
-});
-langEl.addEventListener('change', () => {
-  prefs.lang = langEl.value as Lang;
-  savePrefs();
-  applyLanguage();
 });
 
 // Shortcuts that work anywhere on the page.
@@ -1112,7 +1102,7 @@ new ResizeObserver(() => {
 }).observe(notebookEl);
 
 $<HTMLAnchorElement>('github-link').href = REPO_URL;
-applyLanguage();
+applyWords();
 applyTheme();
 renderDocHead();
 syncRows();

@@ -49,7 +49,7 @@ describe('Markdown export', () => {
   });
 
   it('embeds plots as SVG images', () => {
-    const rc = md(exampleDoc('rc', 'en'));
+    const rc = md(exampleDoc('rc'));
     const m = /!\[Plot of V_C\(t\)\]\(data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)\)/.exec(rc);
     expect(m).not.toBeNull();
     const svg = new TextDecoder().decode(Uint8Array.from(atob(m![1]), (c) => c.charCodeAt(0)));

@@ -103,7 +103,7 @@ function show(v: Value): string {
 
 export function described(v: Value): string {
   if (Array.isArray(v)) return describeKind(v);
-  const kind = isUnit(v) && !isDimensionless(v) ? describeKind(v) : isComplexScalar(v) ? M().complexNumber : M().plainNumber;
+  const kind = isUnit(v) && !isDimensionless(v) ? describeKind(v) : isComplexScalar(v) ? M.complexNumber : M.plainNumber;
   return `${kind} (${show(v)})`;
 }
 
@@ -133,19 +133,19 @@ function normalize(v: Value): Value {
 function checkFinite(v: Value, what: string): Value {
   for (const s of scalarsOf(v)) {
     const { re, im } = siParts(s);
-    if (Number.isNaN(re) || Number.isNaN(im)) throw new CalcError(M().noRealResult(what));
-    if (!Number.isFinite(re) || !Number.isFinite(im)) throw new CalcError(M().infinite(what));
+    if (Number.isNaN(re) || Number.isNaN(im)) throw new CalcError(M.noRealResult(what));
+    if (!Number.isFinite(re) || !Number.isFinite(im)) throw new CalcError(M.infinite(what));
   }
   return v;
 }
 
 /** Stop a complex value where only real numbers make sense (ordering, plotting, fitting). */
 export function realOnly(s: Scalar): void {
-  if (isComplexScalar(s)) throw new CalcError(M().needsReal(show(s)));
+  if (isComplexScalar(s)) throw new CalcError(M.needsReal(show(s)));
 }
 
 function scalarOnly(v: Value, fn: string): Scalar {
-  if (Array.isArray(v)) throw new CalcError(M().needsSingle(fn, describeKind(v)));
+  if (Array.isArray(v)) throw new CalcError(M.needsSingle(fn, describeKind(v)));
   return v;
 }
 
@@ -153,7 +153,7 @@ function plainNumber(v: Scalar, fn: string): number {
   realOnly(v);
   if (!isUnit(v)) return v as number;
   if (isDimensionless(v)) return v.toSI().toNumber();
-  throw new CalcError(M().needsPlain(fn, described(v)));
+  throw new CalcError(M.needsPlain(fn, described(v)));
 }
 
 function angleOrNumber(v: Scalar, fn: string): Scalar {
@@ -161,13 +161,13 @@ function angleOrNumber(v: Scalar, fn: string): Scalar {
   if (!isUnit(v)) return v;
   if (isDimensionless(v)) return v.toSI().toNumber();
   if (findDimension(dimsOf(v))?.name === 'angle') return v;
-  throw new CalcError(M().needsAngle(fn, described(v)));
+  throw new CalcError(M.needsAngle(fn, described(v)));
 }
 
 function sameKind(args: Scalar[], fn: string): void {
   for (const a of args.slice(1)) {
     if (!sameDims(dimsOf(args[0]), dimsOf(a))) {
-      throw new CalcError(M().needsSameKind(fn, described(args[0]), described(a)));
+      throw new CalcError(M.needsSameKind(fn, described(args[0]), described(a)));
     }
   }
 }
@@ -183,14 +183,14 @@ function rad(x: number): Unit {
 
 function arity(fn: string, args: Value[], n: number): void {
   if (args.length !== n) {
-    throw new CalcError(M().arity(fn, n, args.length));
+    throw new CalcError(M.arity(fn, n, args.length));
   }
 }
 
 /** All arguments as one flat list: sum(1, 2, 3) and sum([1, 2, 3]) are the same. */
 function flatten(args: Value[], fn: string): Scalar[] {
   const out = args.flatMap(scalarsOf);
-  if (!out.length) throw new CalcError(M().atLeastOne(fn));
+  if (!out.length) throw new CalcError(M.atLeastOne(fn));
   return out;
 }
 
@@ -198,9 +198,9 @@ function flatten(args: Value[], fn: string): Scalar[] {
 
 function addOrSubtract(op: 'add' | 'subtract', a: Scalar, b: Scalar): Scalar {
   if (!sameDims(dimsOf(a), dimsOf(b))) {
-    let msg = op === 'subtract' ? M().cantSubtract(described(b), described(a)) : M().cantAdd(described(a), described(b));
+    let msg = op === 'subtract' ? M.cantSubtract(described(b), described(a)) : M.cantAdd(described(a), described(b));
     const bare = !isUnit(a) ? a : !isUnit(b) ? b : undefined;
-    if (bare !== undefined) msg += M().forgotUnit(show(bare));
+    if (bare !== undefined) msg += M.forgotUnit(show(bare));
     throw new CalcError(msg);
   }
   if (typeof a === 'number' && typeof b === 'number') return op === 'add' ? a + b : a - b;
@@ -215,22 +215,22 @@ function scalarOp(fn: string, op: string, a: Scalar, b: Scalar): Scalar {
     case 'multiply':
       return math.multiply(a as Unit, b as Unit) as Scalar;
     case 'divide':
-      if (isZeroScalar(b)) throw new CalcError(M().divisionByZero);
+      if (isZeroScalar(b)) throw new CalcError(M.divisionByZero);
       return math.divide(a as Unit, b as Unit) as Scalar;
     case 'pow': {
       if (isUnit(b) && !isDimensionless(b)) {
-        throw new CalcError(M().powerPlain(described(b)));
+        throw new CalcError(M.powerPlain(described(b)));
       }
       if (isComplexScalar(b)) {
         // e^(jθ) and the like: a complex power of a plain number.
-        if (isUnit(a) && !isDimensionless(a)) throw new CalcError(M().complexPowerUnit(described(a)));
+        if (isUnit(a) && !isDimensionless(a)) throw new CalcError(M.complexPowerUnit(described(a)));
         const z = siParts(b);
         return math.pow(siParts(a).im === 0 ? siParts(a).re : (a as number), math.complex(z.re, z.im)) as Scalar;
       }
       return math.pow(a as Unit, toSINumber(b)) as Scalar;
     }
     default:
-      throw new CalcError(M().operatorUnsupported(op));
+      throw new CalcError(M.operatorUnsupported(op));
   }
 }
 
@@ -238,7 +238,7 @@ function scalarOp(fn: string, op: string, a: Scalar, b: Scalar): Scalar {
 function broadcast(a: Value, b: Value, f: (x: Scalar, y: Scalar) => Scalar): Value {
   if (isVector(a) && isVector(b)) {
     if (a.length !== b.length) {
-      throw new CalcError(M().vectorLengths(a.length, b.length));
+      throw new CalcError(M.vectorLengths(a.length, b.length));
     }
     return a.map((x, i) => f(x, b[i]));
   }
@@ -267,7 +267,7 @@ function dot(row: Scalar[], col: Scalar[]): Scalar {
 }
 
 function matmul(a: Matrix, b: Matrix): Matrix {
-  if (a[0].length !== b.length) throw new CalcError(M().matrixShapes('multiply', describeKind(a), describeKind(b)));
+  if (a[0].length !== b.length) throw new CalcError(M.matrixShapes('multiply', describeKind(a), describeKind(b)));
   return a.map((row) => b[0].map((_, j) => dot(row, b.map((r) => r[j]))));
 }
 
@@ -284,11 +284,11 @@ function matrixOperate(fn: string, op: string, a: Value, b: Value): Value {
   const elementwise = (f: (x: Scalar, y: Scalar) => Scalar): Value => {
     if (isMatrix(a) && isMatrix(b)) {
       if (a.length !== b.length || a[0].length !== b[0].length) {
-        throw new CalcError(M().matrixShapes(fn === 'subtract' ? 'subtract' : 'add', describeKind(a), describeKind(b)));
+        throw new CalcError(M.matrixShapes(fn === 'subtract' ? 'subtract' : 'add', describeKind(a), describeKind(b)));
       }
       return a.map((r, i) => r.map((x, j) => f(x, b[i][j])));
     }
-    if (isVector(a) || isVector(b)) throw new CalcError(M().matrixShapes(fn === 'subtract' ? 'subtract' : 'add', describeKind(a), describeKind(b)));
+    if (isVector(a) || isVector(b)) throw new CalcError(M.matrixShapes(fn === 'subtract' ? 'subtract' : 'add', describeKind(a), describeKind(b)));
     return isMatrix(a) ? a.map((r) => r.map((x) => f(x, b as Scalar))) : (b as Matrix).map((r) => r.map((y) => f(a as Scalar, y)));
   };
   switch (fn) {
@@ -298,21 +298,21 @@ function matrixOperate(fn: string, op: string, a: Value, b: Value): Value {
     case 'multiply': {
       if (isMatrix(a) && isMatrix(b)) return matmul(a, b);
       if (isMatrix(a) && isVector(b)) {
-        if (a[0].length !== b.length) throw new CalcError(M().matrixShapes('multiply', describeKind(a), describeKind(b)));
+        if (a[0].length !== b.length) throw new CalcError(M.matrixShapes('multiply', describeKind(a), describeKind(b)));
         return a.map((row) => dot(row, b));
       }
       if (isVector(a) && isMatrix(b)) {
-        if (a.length !== b.length) throw new CalcError(M().matrixShapes('multiply', describeKind(a), describeKind(b)));
+        if (a.length !== b.length) throw new CalcError(M.matrixShapes('multiply', describeKind(a), describeKind(b)));
         return b[0].map((_, j) => dot(a, b.map((r) => r[j])));
       }
       return elementwise((x, y) => scalarOp('multiply', '*', x, y));
     }
     case 'divide':
-      if (isMatrix(b)) throw new CalcError(M().matrixDivide);
+      if (isMatrix(b)) throw new CalcError(M.matrixDivide);
       return elementwise((x, y) => scalarOp('divide', '/', x, y));
     case 'pow': {
       const m = a as Matrix;
-      if (!isMatrix(a) || Array.isArray(b) || typeof b !== 'number' || !Number.isInteger(b)) throw new CalcError(M().matrixPower);
+      if (!isMatrix(a) || Array.isArray(b) || typeof b !== 'number' || !Number.isInteger(b)) throw new CalcError(M.matrixPower);
       checkSquare(m, '^');
       const base = b < 0 ? inverse(m) : m;
       let out: Matrix = identityMatrix(m.length);
@@ -320,12 +320,12 @@ function matrixOperate(fn: string, op: string, a: Value, b: Value): Value {
       return out;
     }
     default:
-      throw new CalcError(M().operatorUnsupported(op));
+      throw new CalcError(M.operatorUnsupported(op));
   }
 }
 
 function matrixArg(v: Value, fn: string): Matrix {
-  if (!isMatrix(v)) throw new CalcError(M().needsMatrix(fn, described(v)));
+  if (!isMatrix(v)) throw new CalcError(M.needsMatrix(fn, described(v)));
   return v;
 }
 
@@ -356,26 +356,26 @@ function sum(args: Value[], name: string): Scalar {
 
 /** Never called: these names are handled before their arguments are worked out. */
 function formOnly(_args: Value[], name: string): Value {
-  throw new CalcError(M().formVariable(name));
+  throw new CalcError(M.formVariable(name));
 }
 
 function vectorArg(v: Value, fn: string): Scalar[] {
-  if (!isVector(v)) throw new CalcError(M().needsVector(fn, described(v)));
+  if (!isVector(v)) throw new CalcError(M.needsVector(fn, described(v)));
   return v;
 }
 
 /** Turn a list of rows (vectors) into a matrix, checking they have one length. */
 function toMatrix(rows: Value[]): Matrix {
-  if (!rows.every(isVector)) throw new CalcError(M().nestedVectors);
+  if (!rows.every(isVector)) throw new CalcError(M.nestedVectors);
   const n = (rows[0] as Scalar[]).length;
-  if (!rows.every((r) => (r as Scalar[]).length === n)) throw new CalcError(M().matrixRows);
+  if (!rows.every((r) => (r as Scalar[]).length === n)) throw new CalcError(M.matrixRows);
   return rows as Matrix;
 }
 
 export const FUNCTIONS: Record<string, Fn> = {
   sqrt: each((x) => {
     // A negative number has no real root; say how to ask for the imaginary one.
-    if (typeof x === 'number' && x < 0) throw new CalcError(`${M().noRealResult(`sqrt(${show(x)})`)}${M().sqrtNegative(show(-x))}`);
+    if (typeof x === 'number' && x < 0) throw new CalcError(`${M.noRealResult(`sqrt(${show(x)})`)}${M.sqrtNegative(show(-x))}`);
     return math.sqrt(x as number) as Scalar;
   }),
   abs: each((x) => math.abs(x as number) as Scalar),
@@ -426,7 +426,7 @@ export const FUNCTIONS: Record<string, Fn> = {
     const all = flatten(args, name);
     sameKind(all, name);
     all.forEach(realOnly);
-    if (all.length < 2) throw new CalcError(M().stdTwo);
+    if (all.length < 2) throw new CalcError(M.stdTwo);
     const xs = all.map(toSINumber);
     const mean = xs.reduce((s, x) => s + x, 0) / xs.length;
     const s = Math.sqrt(xs.reduce((acc, x) => acc + (x - mean) ** 2, 0) / (xs.length - 1));
@@ -445,8 +445,8 @@ export const FUNCTIONS: Record<string, Fn> = {
     arity(name, args, 3);
     const xs = vectorArg(args[0], name);
     const ys = vectorArg(args[1], name);
-    if (xs.length !== ys.length) throw new CalcError(M().fitCount(xs.length, ys.length));
-    if (xs.length < 2) throw new CalcError(M().interpTwo);
+    if (xs.length !== ys.length) throw new CalcError(M.fitCount(xs.length, ys.length));
+    if (xs.length < 2) throw new CalcError(M.interpTwo);
     sameKind(xs, name);
     sameKind(ys, name);
     xs.forEach(realOnly);
@@ -456,12 +456,12 @@ export const FUNCTIONS: Record<string, Fn> = {
       xn = [...xn].reverse();
       yz = [...yz].reverse();
     }
-    if (xn.some((v, i) => i > 0 && v <= xn[i - 1])) throw new CalcError(M().interpOrder);
+    if (xn.some((v, i) => i > 0 && v <= xn[i - 1])) throw new CalcError(M.interpOrder);
     const yDims = [...dimsOf(ys[0])];
     return mapValue(args[2], (x) => {
-      if (!sameDims(dimsOf(x), dimsOf(xs[0]))) throw new CalcError(M().needsSameKind(name, described(xs[0]), described(x)));
+      if (!sameDims(dimsOf(x), dimsOf(xs[0]))) throw new CalcError(M.needsSameKind(name, described(xs[0]), described(x)));
       const z = interpolate(xn, yz, toSINumber(x));
-      if (!z) throw new CalcError(M().interpOutside(show(x), show(xs[0]), show(xs[xs.length - 1])));
+      if (!z) throw new CalcError(M.interpOutside(show(x), show(xs[0]), show(xs[xs.length - 1])));
       return withDims(z, yDims);
     });
   },
@@ -470,8 +470,8 @@ export const FUNCTIONS: Record<string, Fn> = {
     arity(name, args, 2);
     const x = vectorArg(args[0], name);
     const y = vectorArg(args[1], name);
-    if (x.length !== y.length) throw new CalcError(M().fitCount(x.length, y.length));
-    if (x.length < 2) throw new CalcError(M().interpTwo);
+    if (x.length !== y.length) throw new CalcError(M.fitCount(x.length, y.length));
+    if (x.length < 2) throw new CalcError(M.interpTwo);
     sameKind(x, name);
     sameKind(y, name);
     x.forEach(realOnly);
@@ -522,7 +522,7 @@ export const FUNCTIONS: Record<string, Fn> = {
   identity: (args, name) => {
     arity(name, args, 1);
     const n = args[0];
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 50) throw new CalcError(M().identitySize);
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 50) throw new CalcError(M.identitySize);
     return identityMatrix(n);
   },
   linsolve: (args, name) => {
@@ -532,13 +532,13 @@ export const FUNCTIONS: Record<string, Fn> = {
   dot: (args, name) => {
     arity(name, args, 2);
     const [a, b] = args.map((v) => vectorArg(v, name));
-    if (a.length !== b.length) throw new CalcError(M().dotLengths(a.length, b.length));
+    if (a.length !== b.length) throw new CalcError(M.dotLengths(a.length, b.length));
     return sum(a.map((x, i) => scalarOp('multiply', '*', x, b[i])), name);
   },
   cross: (args, name) => {
     arity(name, args, 2);
     const [a, b] = args.map((v) => vectorArg(v, name));
-    if (a.length !== 3 || b.length !== 3) throw new CalcError(M().cross3);
+    if (a.length !== 3 || b.length !== 3) throw new CalcError(M.cross3);
     const m = (x: Scalar, y: Scalar) => scalarOp('multiply', '*', x, y);
     const s = (x: Scalar, y: Scalar) => addOrSubtract('subtract', x, y);
     return [s(m(a[1], b[2]), m(a[2], b[1])), s(m(a[2], b[0]), m(a[0], b[2])), s(m(a[0], b[1]), m(a[1], b[0]))];
@@ -587,7 +587,7 @@ export const FUNCTIONS: Record<string, Fn> = {
     const zero = all.find(isZeroScalar);
     if (zero !== undefined) return zero;
     const reciprocal = sum(all.map((z) => scalarOp('divide', '/', 1, z)), name);
-    if (isZeroScalar(reciprocal)) throw new CalcError(M().parallelInfinite);
+    if (isZeroScalar(reciprocal)) throw new CalcError(M.parallelInfinite);
     return scalarOp('divide', '/', 1, reciprocal);
   },
 };
@@ -605,13 +605,13 @@ function reactance(part: Scalar, freq: Scalar, kind: 'inductance' | 'capacitance
   const plain = partKind === 'plain' && freqKind === 'plain';
   const okPart = partKind === kind;
   const okFreq = freqKind === 'frequency' || freqKind === 'angular speed';
-  if (!plain && !(okPart && okFreq)) throw new CalcError(kind === 'inductance' ? M().zlArgs : M().zcArgs);
+  if (!plain && !(okPart && okFreq)) throw new CalcError(kind === 'inductance' ? M.zlArgs : M.zcArgs);
   // ω in rad/s; an angle carried in the unit is dropped (Ω, not Ω·rad).
   const omega = freqKind === 'angular speed' ? (freq as Unit).toNumber('rad/s') : 2 * Math.PI * toSINumber(freq);
   const p = plain ? (part as number) : toSINumber(part);
-  if (omega === 0 && kind === 'capacitance') throw new CalcError(M().divisionByZero);
+  if (omega === 0 && kind === 'capacitance') throw new CalcError(M.divisionByZero);
   const x = kind === 'inductance' ? omega * p : -1 / (omega * p);
-  if (!Number.isFinite(x)) throw new CalcError(M().divisionByZero);
+  if (!Number.isFinite(x)) throw new CalcError(M.divisionByZero);
   const z = math.complex(0, x);
   return plain ? z : (math.unit(z as unknown as number, 'ohm') as Scalar);
 }
@@ -633,24 +633,24 @@ function symbol(name: string, w: Walk): Value {
   }
   const table = w.ctx.tables?.get(name);
   if (table) {
-    throw new CalcError(M().isTable(name, table.columns[0].name, table.columns.map((c) => c.name).join(', ')));
+    throw new CalcError(M.isTable(name, table.columns[0].name, table.columns.map((c) => c.name).join(', ')));
   }
   if (name in CONSTANTS) return CONSTANTS[name].value;
 
   const failedAt = w.ctx.failed?.get(name);
-  if (failedAt !== undefined) throw new CalcError(M().failedAbove(name, failedAt));
+  if (failedAt !== undefined) throw new CalcError(M.failedAbove(name, failedAt));
   const below = w.ctx.definedBelow?.get(name);
   if (below !== undefined) {
-    throw new CalcError(M().definedBelow(name, below));
+    throw new CalcError(M.definedBelow(name, below));
   }
-  if (name in FUNCTIONS || w.ctx.functions?.has(name)) throw new CalcError(M().isFunction(name));
+  if (name in FUNCTIONS || w.ctx.functions?.has(name)) throw new CalcError(M.isFunction(name));
   if (isUnitName(normalizeUnitText(name))) {
-    throw new CalcError(M().undefinedUnit(name, prettyUnitText(name)));
+    throw new CalcError(M.undefinedUnit(name, prettyUnitText(name)));
   }
   // 3 + 4i: the imaginary unit is j here (i is usually a current), so say so instead of "define i = 10".
-  if (name === 'i') throw new CalcError(M().imaginaryI());
+  if (name === 'i') throw new CalcError(M.imaginaryI());
   const near = closestName(name, [...w.ctx.scope.keys(), ...Object.keys(CONSTANTS), ...(w.ctx.tables?.keys() ?? [])]);
-  throw new CalcError(M().undefinedName(name) + (near ? M().didYouMean(near) : ''));
+  throw new CalcError(M.undefinedName(name) + (near ? M.didYouMean(near) : ''));
 }
 
 function callUser(f: UserFunction, args: Value[]): Value {
@@ -663,7 +663,7 @@ function callUser(f: UserFunction, args: Value[]): Value {
     const ctx: EvalContext = { scope, functions: f.functions, tables: f.tables, uncertain, lineId: `${f.name}()` };
     return walk(f.parsed.tree, { ctx, literals: f.parsed.literals });
   } catch (e) {
-    if (e instanceof CalcError) throw new CalcError(M().inFunction(`${f.name}(${f.params.join(', ')})`, e.message));
+    if (e instanceof CalcError) throw new CalcError(M.inFunction(`${f.name}(${f.params.join(', ')})`, e.message));
     throw e;
   }
 }
@@ -676,10 +676,10 @@ function range(start: Value, end: Value, step: Value | undefined): Value {
   else s = 1;
   sameKind([a, b, s], 'A range start:step:end');
   const [na, nb, ns] = [a, b, s].map(toSINumber);
-  if (ns === 0) throw new CalcError(M().rangeStepZero);
+  if (ns === 0) throw new CalcError(M.rangeStepZero);
   const count = Math.floor((nb - na) / ns + 1e-9) + 1;
-  if (count < 1) throw new CalcError(M().rangeEmpty);
-  if (count > MAX_VECTOR) throw new CalcError(M().rangeTooBig(count, MAX_VECTOR));
+  if (count < 1) throw new CalcError(M.rangeEmpty);
+  if (count > MAX_VECTOR) throw new CalcError(M.rangeTooBig(count, MAX_VECTOR));
   return Array.from({ length: count }, (_, i) => normalize(scalarOp('add', '+', a, scalarOp('multiply', '*', s, i))) as Scalar);
 }
 
@@ -689,10 +689,10 @@ function column(objNode: MathNode, col: string, w: Walk): Value {
   const table = name && !w.ctx.scope.has(name) ? w.ctx.tables?.get(name) : undefined;
   if (!table) {
     if (name && !w.ctx.scope.has(name) && !(name in CONSTANTS)) symbol(name, w); // throws the usual "not defined" help
-    throw new CalcError(M().notATable(name));
+    throw new CalcError(M.notATable(name));
   }
   const c = table.columns.find((k) => k.name === col);
-  if (!c) throw new CalcError(M().noColumn(name, col, table.columns.map((k) => k.name).join(', ')));
+  if (!c) throw new CalcError(M.noColumn(name, col, table.columns.map((k) => k.name).join(', ')));
   return c.values;
 }
 
@@ -700,7 +700,7 @@ function walk(node: MathNode, w: Walk): Value {
   const n = node as unknown as Record<string, unknown>;
   switch (node.type) {
     case 'ConstantNode': {
-      if (typeof n.value !== 'number') throw new CalcError(M().onlyNumbers);
+      if (typeof n.value !== 'number') throw new CalcError(M.onlyNumbers);
       return n.value;
     }
     case 'SymbolNode':
@@ -710,10 +710,10 @@ function walk(node: MathNode, w: Walk): Value {
     case 'OperatorNode': {
       const args = (n.args as MathNode[]).map((a) => walk(a, w));
       try {
-        return checkFinite(normalize(operate(n.fn as string, n.op as string, args)), M().thisCalculation);
+        return checkFinite(normalize(operate(n.fn as string, n.op as string, args)), M.thisCalculation);
       } catch (e) {
         if (e instanceof CalcError) throw e;
-        throw new CalcError(M().cantUseOperator(String(n.op), args.map(described)));
+        throw new CalcError(M.cantUseOperator(String(n.op), args.map(described)));
       }
     }
     case 'FunctionNode': {
@@ -730,17 +730,17 @@ function walk(node: MathNode, w: Walk): Value {
         return normalize(mapValue(args[0], (s) => scalarOp('multiply', '*', s, unit)));
       }
       if (name.startsWith(PM_PREFIX)) return plusMinus(name, args, w);
-      if (name === 'table') throw new CalcError(M().tableWholeLine);
+      if (name === 'table') throw new CalcError(M.tableWholeLine);
       const builtin = FUNCTIONS[name];
       const user = w.ctx.functions?.get(name);
       if (!builtin && !user) {
-        if (w.ctx.scope.has(name)) throw new CalcError(M().varNotFunction(name));
+        if (w.ctx.scope.has(name)) throw new CalcError(M.varNotFunction(name));
         const failedAt = w.ctx.failed?.get(name);
-        if (failedAt !== undefined) throw new CalcError(M().fnFailedAbove(name, failedAt));
+        if (failedAt !== undefined) throw new CalcError(M.fnFailedAbove(name, failedAt));
         const below = w.ctx.definedBelow?.get(name);
-        if (below !== undefined) throw new CalcError(M().fnDefinedBelow(name, below));
+        if (below !== undefined) throw new CalcError(M.fnDefinedBelow(name, below));
         const near = closestName(name, [...Object.keys(FUNCTIONS), ...(w.ctx.functions?.keys() ?? [])]);
-        throw new CalcError(M().noFunction(name) + (near ? M().didYouMean(`${near}()`) : ''));
+        throw new CalcError(M.noFunction(name) + (near ? M.didYouMean(`${near}()`) : ''));
       }
       if (user) return checkFinite(normalize(callUser(user, args)), `${name}(${args.map(show).join(', ')})`);
       let r: Value;
@@ -748,14 +748,14 @@ function walk(node: MathNode, w: Walk): Value {
         r = builtin(args, name);
       } catch (e) {
         if (e instanceof CalcError) throw e;
-        throw new CalcError(M().fnCantUse(name, args.map(described)));
+        throw new CalcError(M.fnCantUse(name, args.map(described)));
       }
       return checkFinite(normalize(r), `${name}(${args.map(show).join(', ')})`);
     }
     case 'ArrayNode': {
       const items = (n.items as MathNode[]).map((a) => walk(a, w));
-      if (!items.length) throw new CalcError(M().emptyVector);
-      if (items.some(isMatrix)) throw new CalcError(M().nestedVectors);
+      if (!items.length) throw new CalcError(M.emptyVector);
+      if (items.some(isMatrix)) throw new CalcError(M.nestedVectors);
       // [1, 2; 3, 4] or [[1, 2], [3, 4]]: rows of a matrix.
       if (items.some(isVector)) return toMatrix(items);
       return items as Scalar[];
@@ -774,23 +774,23 @@ function walk(node: MathNode, w: Walk): Value {
         const ok = (x: Value, max: number) => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= max;
         if (dims.length === 1 && ok(at[0], r)) return obj[(at[0] as number) - 1];
         if (dims.length === 2 && ok(at[0], r) && ok(at[1], c)) return obj[(at[0] as number) - 1][(at[1] as number) - 1];
-        throw new CalcError(M().matrixIndex(r, c));
+        throw new CalcError(M.matrixIndex(r, c));
       }
-      if (!isVector(obj)) throw new CalcError(M().indexNotVector(described(obj)));
-      if (dims.length !== 1) throw new CalcError(M().oneIndex);
+      if (!isVector(obj)) throw new CalcError(M.indexNotVector(described(obj)));
+      if (dims.length !== 1) throw new CalcError(M.oneIndex);
       const i = walk(dims[0], w);
-      if (typeof i !== 'number' || !Number.isInteger(i)) throw new CalcError(M().wholeIndex);
-      if (i < 1 || i > obj.length) throw new CalcError(M().indexOutside(i, obj.length));
+      if (typeof i !== 'number' || !Number.isInteger(i)) throw new CalcError(M.wholeIndex);
+      if (i < 1 || i > obj.length) throw new CalcError(M.indexOutside(i, obj.length));
       return obj[i - 1];
     }
     case 'AssignmentNode':
     case 'FunctionAssignmentNode':
-      throw new CalcError(M().oneEquals);
+      throw new CalcError(M.oneEquals);
     case 'RelationalNode':
     case 'ConditionalNode':
-      throw new CalcError(M().noComparisons);
+      throw new CalcError(M.noComparisons);
     default:
-      throw new CalcError(M().expressionUnsupported);
+      throw new CalcError(M.expressionUnsupported);
   }
 }
 
@@ -801,16 +801,16 @@ type SpecialForm = (args: MathNode[], w: Walk, name: string) => Value;
 /** integral(f, x, a, b): the name x must be a plain name, not a number or a unit. */
 function variableArg(node: MathNode | undefined, w: Walk, fn: string): string {
   if (!node || node.type !== 'SymbolNode' || w.literals.has((node as unknown as { name: string }).name)) {
-    throw new CalcError(M().formVariable(fn));
+    throw new CalcError(M.formVariable(fn));
   }
   const name = (node as unknown as { name: string }).name;
-  if (name in CONSTANTS && name !== 'e') throw new CalcError(M().formVariable(fn));
+  if (name in CONSTANTS && name !== 'e') throw new CalcError(M.formVariable(fn));
   return name;
 }
 
 function realScalarArg(node: MathNode, w: Walk, fn: string): Scalar {
   const v = walk(node, w);
-  if (Array.isArray(v)) throw new CalcError(M().needsSingle(fn, describeKind(v)));
+  if (Array.isArray(v)) throw new CalcError(M.needsSingle(fn, describeKind(v)));
   realOnly(v);
   return v;
 }
@@ -834,13 +834,13 @@ function formulaOf(body: MathNode, variable: string, dims: number[], w: Walk, fn
     try {
       v = walk(body, { ctx: { ...w.ctx, scope, uncertain }, literals: w.literals });
     } catch (e) {
-      if (e instanceof CalcError) throw new CalcError(M().formAt(fn, variable, show(xv), e.message));
+      if (e instanceof CalcError) throw new CalcError(M.formAt(fn, variable, show(xv), e.message));
       throw e;
     }
-    if (Array.isArray(v)) throw new CalcError(M().formSingle(fn));
+    if (Array.isArray(v)) throw new CalcError(M.formSingle(fn));
     const d = [...dimsOf(v)];
     if (!outDims) outDims = d;
-    else if (!sameDims(d, outDims)) throw new CalcError(M().formKinds(fn));
+    else if (!sameDims(d, outDims)) throw new CalcError(M.formKinds(fn));
     return v;
   };
   return {
@@ -856,16 +856,16 @@ function formulaOf(body: MathNode, variable: string, dims: number[], w: Walk, fn
 }
 
 function numericFailed(e: unknown, fn: string): never {
-  if (e instanceof NumericError) throw new CalcError(e.reason === 'noConverge' ? M().integralNoConverge(fn) : M().formNotFinite(fn));
+  if (e instanceof NumericError) throw new CalcError(e.reason === 'noConverge' ? M.integralNoConverge(fn) : M.formNotFinite(fn));
   throw e;
 }
 
 function intervalArgs(args: MathNode[], w: Walk, fn: string): { variable: string; a: Scalar; b: Scalar; dims: number[] } {
-  if (args.length !== 4) throw new CalcError(M().formArity(`${fn}(f, x, a, b)`));
+  if (args.length !== 4) throw new CalcError(M.formArity(`${fn}(f, x, a, b)`));
   const variable = variableArg(args[1], w, fn);
   const a = realScalarArg(args[2], w, fn);
   const b = realScalarArg(args[3], w, fn);
-  if (!sameDims(dimsOf(a), dimsOf(b))) throw new CalcError(M().needsSameKind(fn, described(a), described(b)));
+  if (!sameDims(dimsOf(a), dimsOf(b))) throw new CalcError(M.needsSameKind(fn, described(a), described(b)));
   return { variable, a, b, dims: [...dimsOf(a)] };
 }
 
@@ -882,7 +882,7 @@ const SPECIAL_FORMS: Record<string, SpecialForm> = {
     return withDims(z, f.dims().map((p, i) => p + dims[i]));
   },
   derivative: (args, w, fn) => {
-    if (args.length !== 3) throw new CalcError(M().formArity(`${fn}(f, x, x0)`));
+    if (args.length !== 3) throw new CalcError(M.formArity(`${fn}(f, x, x0)`));
     const variable = variableArg(args[1], w, fn);
     const x0 = realScalarArg(args[2], w, fn);
     const dims = [...dimsOf(x0)];
@@ -940,15 +940,15 @@ function extremeValue(args: MathNode[], w: Walk, fn: string, sign: 1 | -1, where
 }
 
 function series(args: MathNode[], w: Walk, fn: string, kind: 'sum' | 'product'): Scalar {
-  if (args.length !== 4) throw new CalcError(M().formArity(`${fn}(f, k, first, last)`));
+  if (args.length !== 4) throw new CalcError(M.formArity(`${fn}(f, k, first, last)`));
   const variable = variableArg(args[1], w, fn);
   const first = realScalarArg(args[2], w, fn);
   const lastValue = realScalarArg(args[3], w, fn);
   if (typeof first !== 'number' || typeof lastValue !== 'number' || !Number.isInteger(first) || !Number.isInteger(lastValue)) {
-    throw new CalcError(M().seriesBounds(fn));
+    throw new CalcError(M.seriesBounds(fn));
   }
   if (lastValue < first) return kind === 'sum' ? 0 : 1; // an empty sum is 0, an empty product 1
-  if (lastValue - first > 1e6) throw new CalcError(M().seriesTooLong(fn));
+  if (lastValue - first > 1e6) throw new CalcError(M.seriesTooLong(fn));
   const f = formulaOf(args[0], variable, [0, 0, 0, 0, 0, 0, 0, 0, 0], w, fn);
   let acc: Scalar | undefined;
   for (let k = first; k <= lastValue; k++) {
@@ -965,7 +965,7 @@ export const PM_PREFIX = '__pm';
 
 function plusMinus(name: string, args: Value[], w: Walk): Value {
   const [l, r] = args;
-  if (Array.isArray(l) || Array.isArray(r)) throw new CalcError(M().pmVector);
+  if (Array.isArray(l) || Array.isArray(r)) throw new CalcError(M.pmVector);
   realOnly(l);
   realOnly(r);
   const kind = name[PM_PREFIX.length];
@@ -977,7 +977,7 @@ function plusMinus(name: string, args: Value[], w: Walk): Value {
     // "4.70 ± 0.05 kΩ": the unit belongs to both numbers.
     value = math.unit(l, r.formatUnits()) as Scalar;
   }
-  if (!sameDims(dimsOf(value), dimsOf(u))) throw new CalcError(M().pmKinds(show(value), show(u)));
+  if (!sameDims(dimsOf(value), dimsOf(u))) throw new CalcError(M.pmKinds(show(value), show(u)));
   u = math.abs(u as number) as Scalar;
   const source = `${w.ctx.lineId ?? 'expr'}:${name}`;
   const zero = scalarOp('multiply', '*', u, 0);
@@ -1037,10 +1037,10 @@ export function rewritePlusMinus(text: string, literals: Map<string, Literal>, c
         i++;
       }
       if (!at.length) return out;
-      if (at.length > 1) throw new CalcError(M().pmOne);
+      if (at.length > 1) throw new CalcError(M.pmOne);
       const left = out.slice(0, at[0]).trim();
       const right = out.slice(at[0] + 1).trim();
-      if (!left || !right) throw new CalcError(M().pmMissing);
+      if (!left || !right) throw new CalcError(M.pmMissing);
       const k = counter.n++;
       const pct = PERCENT.exec(right);
       if (pct) return ` ${PM_PREFIX}r${k}((${left}), ${pct[1]}) `;
@@ -1055,12 +1055,12 @@ export function rewritePlusMinus(text: string, literals: Map<string, Literal>, c
 
 function syntaxMessage(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
-  if (/Unexpected end of expression/.test(msg)) return M().endsEarly;
-  if (/Parenthesis \) expected/.test(msg)) return M().missingClose;
-  if (/Unexpected operator \)|Unexpected "\)"/.test(msg) || /Parenthesis \( expected/.test(msg)) return M().extraClose;
-  if (/Bracket \] expected|Unexpected operator ]|Unexpected "]"/.test(msg)) return M().squareMismatch;
-  if (/Value expected/.test(msg)) return M().valueMissing;
-  return M().unreadable;
+  if (/Unexpected end of expression/.test(msg)) return M.endsEarly;
+  if (/Parenthesis \) expected/.test(msg)) return M.missingClose;
+  if (/Unexpected operator \)|Unexpected "\)"/.test(msg) || /Parenthesis \( expected/.test(msg)) return M.extraClose;
+  if (/Bracket \] expected|Unexpected operator ]|Unexpected "]"/.test(msg)) return M.squareMismatch;
+  if (/Value expected/.test(msg)) return M.valueMissing;
+  return M.unreadable;
 }
 
 /** Split "expr to unit" at the last top-level " to ". */
@@ -1092,14 +1092,14 @@ export function parseExpression(text: string, allowTo = true): Parsed {
   if (mc) text = text.slice(0, mc.index);
   const monteCarlo = mc ? true : undefined;
   const { expr, target } = allowTo ? splitTo(text) : { expr: text, target: undefined };
-  if (!expr.trim()) throw new CalcError(target !== undefined ? M().nothingBeforeTo : M().nothingToCalculate);
+  if (!expr.trim()) throw new CalcError(target !== undefined ? M.nothingBeforeTo : M.nothingToCalculate);
   const { text: withLiterals, literals } = rewriteLiterals(expr.replace(/\+\/-/g, '±'));
   const rewritten = rewritePlusMinus(withLiterals, literals);
   let tree: MathNode;
   try {
     tree = math.parse(normalizeName(rewritten).replace(/[×·]/g, '*').replace(/−/g, '-'));
   } catch (e) {
-    throw new CalcError(rewritten.includes('∠') ? M().phasorSyntax : syntaxMessage(e));
+    throw new CalcError(rewritten.includes('∠') ? M.phasorSyntax : syntaxMessage(e));
   }
   const form = target === undefined ? undefined : FORMS[target.trim().toLowerCase()];
   if (form) return { tree, literals, form, monteCarlo };
@@ -1109,7 +1109,7 @@ export function parseExpression(text: string, allowTo = true): Parsed {
     try {
       math.unit(unitText);
     } catch {
-      throw new CalcError(M().unknownUnit(target));
+      throw new CalcError(M.unknownUnit(target));
     }
   }
   return { tree, literals, target: unitText, monteCarlo };
@@ -1128,11 +1128,11 @@ export interface Evaluated {
 function convert(v: Scalar, unitText: string): Scalar {
   const targetUnit = math.unit(unitText);
   if (!isUnit(v)) {
-    throw new CalcError(M().convertNoUnit(described(v), prettyUnitText(unitText)));
+    throw new CalcError(M.convertNoUnit(described(v), prettyUnitText(unitText)));
   }
   if (!sameDims(dimsOf(v), dimsOf(targetUnit))) {
-    const kind = isDimensionless(targetUnit) ? M().unitless : describeKind(targetUnit);
-    throw new CalcError(M().convertKind(described(v), prettyUnitText(unitText), kind));
+    const kind = isDimensionless(targetUnit) ? M.unitless : describeKind(targetUnit);
+    throw new CalcError(M.convertKind(described(v), prettyUnitText(unitText), kind));
   }
   return v.to(unitText);
 }

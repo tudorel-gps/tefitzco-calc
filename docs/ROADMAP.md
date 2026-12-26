@@ -56,7 +56,7 @@ contains spaces (`scripts/licenses.mjs`).
   `git push -u origin main`; set `REPO_URL` in `src/site.ts` and the
   footer link to the repository (a test may need the new URL); deploy as
   in `AGENTS.md` → "Publishing"; domain `filters.tefitzco.com`.
-- In a browser on the built site: no CSP errors, EN/RO, light/dark, a
+- In a browser on the built site: no CSP errors, light/dark, a
   375 px window, the CSV download opens in https://lab.tefitzco.com.
 - Then: hub `tools.json` → filters `live` with its URL; add Filter Studio
   to "See also" of Plot (`src/site.ts`, `index.html`, i18n) and Lab
@@ -87,10 +87,8 @@ contains spaces (`scripts/licenses.mjs`).
 ### 4. Lab Data Plotter: join the family look
 
 In `lab-data-plotter`:
-1. English/Romanian interface: move every visible text of `index.html`
-   and `src/main.ts` into a new `src/i18n.ts` (copy the pattern and the
-   key-parity test from `tool-template`), language menu in the header,
-   formal Romanian.
+1. Interface texts in one place: move every visible text of `index.html`
+   and `src/main.ts` into a new `src/i18n.ts` (English only).
 2. Dark theme: the template's `src/prefs.ts` and palette.
 3. Footer like the others (relative `./LICENSE.txt` links, i18n keys).
 4. Add `.gitattributes` (`* text=auto eol=lf`), CONTRIBUTING.md,
@@ -98,13 +96,13 @@ In `lab-data-plotter`:
 5. **Needs the owner**: whether the LICENSE copyright line becomes
    "Tefitzco" (today "Lab Data Plotter contributors").
 - Done: the 76 tests plus new i18n/prefs tests pass; checked in a browser
-  in both languages and themes.
+  in both themes.
 
 ### 5. Cross-browser pass for the live tools
 
 - For calc, lab, plot (and filters once live): Firefox and, if available,
-  Safari/iOS and an Android phone: open a sample, export, switch language
-  and theme, check the console for CSP errors.
+  Safari/iOS and an Android phone: open a sample, export, switch
+  theme, check the console for CSP errors.
 - Done: each NOTES.md lists the browsers and versions tried.
 
 ### 6. Filter Studio, next features

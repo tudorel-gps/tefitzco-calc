@@ -1,14 +1,14 @@
 // The formula library. Every worked example is checked against a hand
 // calculation (the working is in each test's name); every entry must run
-// without errors in both languages.
+// without errors.
 import { describe, it, expect } from 'vitest';
 import { evaluateNotebook } from '../src/engine';
-import { LIBRARY, entryLines, entryText, searchLibrary, fold, CATEGORY_NAMES } from '../src/library';
+import { LIBRARY, entryLines, searchLibrary, fold, CATEGORY_NAMES } from '../src/library';
 
-function run(id: string, lang: 'en' | 'ro' = 'en') {
+function run(id: string) {
   const e = LIBRARY.find((x) => x.id === id)!;
-  const { lines } = entryLines(e, lang);
-  const results = evaluateNotebook(lines, undefined, [], lang);
+  const { lines } = entryLines(e);
+  const results = evaluateNotebook(lines, undefined, []);
   const at = (text: string) => {
     const i = lines.indexOf(text);
     if (i < 0) throw new Error(`no line ${text}`);
@@ -19,36 +19,20 @@ function run(id: string, lang: 'en' | 'ro' = 'en') {
 
 describe('every library entry', () => {
   for (const e of LIBRARY) {
-    for (const lang of ['en', 'ro'] as const) {
-      it(`${e.id} (${lang}) runs without errors`, () => {
-        const { results, lines } = run(e.id, lang);
-        expect(results.map((r, i) => (r.error ? `${lines[i]}: ${r.error}` : '')).filter(Boolean)).toEqual([]);
-      });
-    }
+    it(`${e.id} runs without errors`, () => {
+      const { results, lines } = run(e.id);
+      expect(results.map((r, i) => (r.error ? `${lines[i]}: ${r.error}` : '')).filter(Boolean)).toEqual([]);
+    });
   }
 
-  it('has a title, a summary and a category in both languages, and a unique id', () => {
+  it('has a title, a summary and a category, and a unique id', () => {
     const ids = new Set<string>();
     for (const e of LIBRARY) {
       expect(ids.has(e.id)).toBe(false);
       ids.add(e.id);
-      for (const lang of ['en', 'ro'] as const) {
-        const t = entryText(e, lang);
-        expect(t.title.length).toBeGreaterThan(3);
-        expect(t.summary.length).toBeGreaterThan(10);
-        expect(t.category).toBe(CATEGORY_NAMES[e.category][lang === 'ro' ? 1 : 0]);
-      }
-    }
-  });
-
-  it('notes differ between languages but formulas are the same', () => {
-    for (const e of LIBRARY) {
-      const en = entryLines(e, 'en').lines;
-      const ro = entryLines(e, 'ro').lines;
-      expect(ro.length).toBe(en.length);
-      en.forEach((l, i) => {
-        if (!l.startsWith('#')) expect(ro[i]).toBe(l);
-      });
+      expect(e.title.length).toBeGreaterThan(3);
+      expect(e.summary.length).toBeGreaterThan(10);
+      expect(CATEGORY_NAMES[e.category].length).toBeGreaterThan(3);
     }
   });
 });
@@ -183,7 +167,7 @@ describe('worked examples, checked by hand', () => {
 });
 
 describe('searching the library', () => {
-  const ids = (q: string, lang: 'en' | 'ro' = 'en') => searchLibrary(q, lang).map((e) => e.id);
+  const ids = (q: string) => searchLibrary(q).map((e) => e.id);
 
   it('an empty search lists everything in order', () => {
     expect(ids('')).toEqual(LIBRARY.map((e) => e.id));
@@ -201,15 +185,14 @@ describe('searching the library', () => {
     expect(ids('divider zzz')).toEqual([]);
   });
 
-  it('ignores case and Romanian diacritics, in either direction', () => {
-    expect(ids('REZONANȚA', 'ro')).toEqual(ids('rezonanta', 'ro'));
-    expect(ids('rezonanta', 'ro')[0]).toBe('resonance');
-    expect(fold('Țânțar Știință')).toBe('tantar stiinta');
+  it('ignores case and accents', () => {
+    expect(ids('RÉSONANCE')).toEqual(ids('resonance'));
+    expect(ids('resonance')[0]).toBe('resonance');
+    expect(fold('Thévenin')).toBe('thevenin');
   });
 
-  it('finds an English word with the page in Romanian, and the reverse', () => {
-    expect(ids('transistor', 'ro')[0]).toBe('bjt-bias');
-    expect(ids('tranzistor', 'en')[0]).toBe('bjt-bias');
+  it('finds an entry by a keyword', () => {
+    expect(ids('npn')[0]).toBe('bjt-bias');
   });
 
   it('finds by a symbol in the formulas', () => {

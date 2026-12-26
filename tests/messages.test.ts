@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateNotebook, evaluateExpression, CalcError } from '../src/engine';
-import { MESSAGES, roCount } from '../src/engine/messages';
+import { evaluateNotebook } from '../src/engine';
 
-/** The first error in a small notebook, in one language. */
-function err(lines: string[], lang: 'en' | 'ro', data: (string | null)[] = []): string {
-  const r = evaluateNotebook(lines, undefined, data, lang);
+/** The first error in a small notebook. */
+function err(lines: string[], data: (string | null)[] = []): string {
+  const r = evaluateNotebook(lines, undefined, data);
   return r.find((x) => x.error)?.error ?? '';
 }
 
@@ -48,65 +47,19 @@ const CASES: { name: string; lines: string[]; data?: (string | null)[] }[] = [
   { name: 'fit: too few points', lines: ['slope([1], [2])'] },
 ];
 
-describe('calculation errors in Romanian', () => {
+describe('calculation errors', () => {
   for (const c of CASES) {
-    it(c.name, () => {
-      const en = err(c.lines, 'en', c.data);
-      const ro = err(c.lines, 'ro', c.data);
-      expect(en, 'the English notebook should have an error').not.toBe('');
-      expect(ro).not.toBe('');
-      expect(ro).not.toBe(en);
-      // No English sentence left in the Romanian message.
-      expect(ro).not.toMatch(/\b(Can't|cannot|is not|needs|has no|the|and|but|got|like)\b/);
+    it(`${c.name}: a full sentence with every value filled in`, () => {
+      const message = err(c.lines, c.data);
+      expect(message).toMatch(/^\S.*[.?)]$/s);
+      expect(message).not.toMatch(/undefined|NaN|\[object/);
     });
   }
 
   it('reads naturally for the most common mistakes', () => {
-    expect(err(['V = 5 V', 'I = 2 A', 'V + I'], 'ro')).toBe(
-      'Nu pot aduna o tensiune (5 V) cu un curent (2 A): sunt mărimi de feluri diferite.',
-    );
-    expect(err(['5 V + 2'], 'ro')).toBe(
-      'Nu pot aduna o tensiune (5 V) cu un număr fără unitate (2): sunt mărimi de feluri diferite. Ați uitat unitatea de măsură la 2?',
-    );
-    expect(err(['x + 1'], 'ro')).toBe('x nu este definit. Definiți-l pe o linie de mai sus, de exemplu x = 10.');
-    expect(err(['1 / 0'], 'ro')).toBe('Împărțire la zero.');
-    expect(err(['f(x) = x + 1 V', 'f(2 A)'], 'ro')).toBe(
-      'În f(x): Nu pot aduna un curent (2 A) cu o tensiune (1 V): sunt mărimi de feluri diferite.',
-    );
-    expect(err(['meas = csv'], 'ro', ['I [mA],V [V]\n1,abc'])).toBe('„abc” din rândul 2, coloana V nu este un număr.');
-  });
-
-  it('keeps English messages for the English interface', () => {
-    expect(err(['V = 5 V', 'I = 2 A', 'V + I'], 'en')).toBe(
+    expect(err(['V = 5 V', 'I = 2 A', 'V + I'])).toBe(
       "Can't add a voltage (5 V) and a current (2 A): they are different kinds of quantity.",
     );
-    expect(err(['1 / 0'], 'en')).toBe('Division by zero.');
-  });
-
-  it('switches back to English after a Romanian notebook', () => {
-    evaluateNotebook(['1 / 0'], undefined, [], 'ro');
-    expect(() => evaluateExpression('1 / 0', { scope: new Map() })).toThrow(new CalcError('Division by zero.'));
-  });
-
-  it('has a Romanian message for every English one', () => {
-    const en = MESSAGES.en as Record<string, unknown>;
-    const ro = MESSAGES.ro as Record<string, unknown>;
-    expect(Object.keys(ro).sort()).toEqual(Object.keys(en).sort());
-    for (const k of Object.keys(en)) expect(typeof ro[k], k).toBe(typeof en[k]);
-  });
-
-  it('counts in Romanian', () => {
-    expect(roCount(1, 'o valoare', 'valori')).toBe('o valoare');
-    expect(roCount(3, 'o valoare', 'valori')).toBe('3 valori');
-    expect(roCount(19, 'o valoare', 'valori')).toBe('19 valori');
-    expect(roCount(20, 'o valoare', 'valori')).toBe('20 de valori');
-    expect(roCount(101, 'o valoare', 'valori')).toBe('101 valori');
-    expect(roCount(1000, 'o valoare', 'valori')).toBe('1000 de valori');
-    expect(MESSAGES.ro.vectorOf(2)).toBe('un vector cu 2 valori');
-  });
-
-  it('names every kind of quantity in Romanian', () => {
-    const kinds = ['voltage', 'current', 'resistance', 'capacitance', 'length', 'time', 'energy', 'power', 'pressure', 'force'];
-    for (const k of kinds) expect(MESSAGES.ro.kind(k)).toMatch(/^(un|o) \p{L}/u);
+    expect(err(['1 / 0'])).toBe('Division by zero.');
   });
 });

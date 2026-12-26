@@ -62,8 +62,7 @@ Every Tefitzco tool follows these rules:
   Pages with a strict Content Security Policy.
 - **Correct before clever**: calculations are tested against values worked
   out by hand or taken from cited sources; limitations are written down.
-- **English and Romanian**: every visible text in both languages, with room
-  for more. (The Lab data plotter is English only for now.)
+- **English only**: every visible text is in English.
 - **Accessible and printable**: keyboard use, screen-reader labels, light
   and dark themes (not yet in Lab), clean printouts.
 - **Works offline**: after the first visit each site keeps its files in the

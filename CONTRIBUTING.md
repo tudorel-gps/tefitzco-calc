@@ -57,13 +57,11 @@ pull request.
 - If you change how something is rounded or displayed, say so in the pull
   request and update NOTES.md.
 
-### Text and translations
+### Text
 
-- Every piece of text a person can see exists in **English and Romanian**.
-  Interface text is in `src/i18n.ts`; calculation messages are in
-  `src/engine/messages.ts`; example notes are in `src/examples.ts`.
-- Tests fail if a key is missing in one language or if the placeholders
-  (`{n}`) differ.
+- Every piece of text a person can see is in **English**. Interface text is
+  in `src/i18n.ts`; calculation messages are in `src/engine/messages.ts`;
+  example notes are in `src/examples.ts`.
 
 ## How to propose a change
 
@@ -78,28 +76,6 @@ pull request.
 
 By contributing you agree that your contribution is released under the
 [MIT License](LICENSE) of this project.
-
-## How to add or improve a translation
-
-**Fixing Romanian text** is very welcome: the current text has not been
-proofread by a native speaker yet. Edit the strings in `src/i18n.ts` (the
-`ro` dictionary), `src/engine/messages.ts` (the `ro` messages) or
-`src/examples.ts` (the second text of each note), keep the `{placeholders}`
-and the HTML tags as they are, and run `npm test`.
-
-**Adding a new language** touches a few places:
-
-1. `src/examples.ts`: add the code to `Lang` and a text for each note and
-   title.
-2. `src/i18n.ts`: add a dictionary with every key of `en`, and teach
-   `initialLang` to pick it from the browser language.
-3. `src/engine/messages.ts`: add a message set with every key of `en` (and
-   names for the kinds of quantity) and add it to `MESSAGES`.
-4. `index.html`: add an `<option>` to the language menu.
-5. Run `npm test`; the key-parity tests tell you what is missing.
-
-Keywords typed in a line (`to`, `solve`, `plot`, `for`) stay English in
-every language.
 
 ## How to report a calculation bug
 

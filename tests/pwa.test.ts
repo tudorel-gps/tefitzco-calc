@@ -192,8 +192,7 @@ describe('manifest and page', () => {
     expect(headers).toMatch(/\/sw\.js\s+Cache-Control: no-cache/);
   });
 
-  it('the "ready offline" message exists in both languages', () => {
-    expect(WORDS.en.offlineReady).toMatch(/offline/);
-    expect(WORDS.ro.offlineReady).toMatch(/fără internet/);
+  it('the "ready offline" message exists', () => {
+    expect(WORDS.offlineReady).toMatch(/offline/);
   });
 });

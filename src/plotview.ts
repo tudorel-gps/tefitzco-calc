@@ -19,7 +19,7 @@ export interface PlotEnv {
 export interface PlotView {
   box: HTMLElement;
   show(plot: PlotResult | undefined): void;
-  /** Redraw after a change of size, theme or language. */
+  /** Redraw after a change of size or theme. */
   redraw(): void;
   relabel(): void;
 }
